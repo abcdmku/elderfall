@@ -284,12 +284,14 @@ export function action(cmd,ctx){
   if(key==='build' && n){ctx.build(harvester(n).id);return}
   if(key==='claim' && n){ctx.build('claim');return}
   if(key==='gather' && n && !contains(g.stock,harvester(n).cost)){
-    ctx.toast(sim.gather(n)||'Porter requested for '+names[n.k]+'.');return
+    const error=sim.gather(n)
+    if(error)ctx.notify(error)
+    return
   }
   if(key==='unpave'){
     const {x,y}=b||n||s
     const error=sim.unpave(x,y)
-    if(error)ctx.toast(error)
+    if(error)ctx.notify(error)
     else ctx.close()
     return
   }
@@ -305,7 +307,6 @@ export function action(cmd,ctx){
     else {
       b.repairing=true
       g.orders.push({num:b.num,type:'repair',cargo:{stone:cost}})
-      ctx.toast('Repair crew requested.')
     }
     return
   }

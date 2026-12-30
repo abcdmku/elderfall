@@ -79,9 +79,14 @@ function research(sim,st) {
   return title('Research',status,menu)+list.join('')
 }
 
+export const talentPoints=h=>h?Math.max(0,h.level-1-h.path[0]-h.path[1]):0
+
 function company(sim,st) {
   const {g}=sim, id=st.hero, def=heroes[id], h=g.heroes.find(v=>v.id===id)
-  const menu=navigation(heroes.map((v,i)=>tab('hero:'+i,v.name,i===id)))
+  const menu=navigation(heroes.map((v,i)=>{
+    const points=talentPoints(g.heroes.find(hero=>hero.id===i))
+    return tab('hero:'+i,v.name+(points?' <sup class="pd-good">+</sup>':''),i===id)
+  }))
   const damage=def.damage*(h?1+(h.level-1)*.14+h.path[0]*.22+h.gear*.38:1)
   const range=def.range*(g.weather===3?.8:1)+(h?h.path[1]*.6:0)
   const attack=['Arcane Burst','Slowing Strike','Twin Arrows'][id]
@@ -90,7 +95,7 @@ function company(sim,st) {
       ${h?btn('locateHero:'+id,'Locate on map','pd-link'):'<small>Available to recruit</small>'}</div></div>`+
     stats([['Damage',fixed(damage)],['Range',fixed(range)],['Interval',def.delay+'s'],['Targets',(def.chain||1)+(h?.path[0]>=3?1:0)]])
   if(!h) return intro+section('Recruitment')+row(cost(def.cost,g.stock),btn('recruit:'+id,'Recruit '+def.name,'pd-main',!contains(g.stock,def.cost)),'pd-recruit')
-  const points=Math.max(0,h.level-1-h.path[0]-h.path[1]), gear=gearCosts[h.gear]
+  const points=talentPoints(h), gear=gearCosts[h.gear]
   const talents=h.path.map((rank,i)=>{
     const bonus=i?'2s slow':'One extra target'
     return row(`<b>${skills[id][i]}</b> · Rank ${rank}
@@ -179,7 +184,7 @@ function population(sim){
 
 function mana(sim){
   const {g}=sim, without=sim.live.filter(b=>!b.ok)
-  const failures=without.map(b=>row(building(b.id)+' · '+(b.relay?'Supply deficit':'Disconnected'),find(b),'pd-low'))
+  const failures=without.map(b=>row(building(b.id)+' · '+(b.relay?'Supply deficit':'Disconnected'),btn('site:'+b.num,'Locate','pd-link'),'pd-low'))
   const grids=[...sim.networks.values()].map((n,i)=>{
     const charge=n.bats.reduce((a,b)=>a+b.charge,0)
     const reserve=n.bats.length?' · '+fixed(charge)+' / '+n.bats.length*120+' reserve':''
@@ -344,6 +349,14 @@ export function action(cmd,ctx){
       ctx.close()
       ctx.center(id,Number(opt))
       return
+    case 'site':{
+      const b=sim.byId.get(id)
+      if(b){
+        ctx.close()
+        ctx.center(b.x,b.y,{kind:'building',b})
+      }
+      return
+    }
     case 'build':
       if(arg===campaignStep(sim).build&&B[arg]){
         ctx.close()
@@ -381,7 +394,7 @@ export function action(cmd,ctx){
       }
       break
     case 'skill':
-      if(h&&[0,1].includes(+opt)&&h.level-1>h.path[0]+h.path[1]){
+      if(talentPoints(h)&&[0,1].includes(+opt)){
         h.path[+opt]++
         ctx.save()
       }

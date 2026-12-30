@@ -45,6 +45,13 @@ h1,h2,h3,h4{font-family:var(--serif);font-weight:normal;margin:0}
 #rail,#spells{display:flex;align-items:center;gap:clamp(8px,1.3vw,22px);bottom:0;height:calc(44px + var(--model))}
 #rail{left:var(--edge)}
 #rail button{font:clamp(14px,1.16vw,19px)/35px var(--serif)}
+#rail .trainable,#rail .studying{position:relative}
+#rail .trainable:after{content:'+';position:absolute;left:100%;top:50%;margin-top:-1.15em;color:#ffda89;font:700 .83em/1 'Source Sans 3'}
+#rail .studying:after{
+ content:'';position:absolute;left:0;right:0;top:calc(50% + .85em);height:2px;
+ background:linear-gradient(#ffd485,#ffd485) left/var(--progress,0%) 100% no-repeat,#ecd3a345
+}
+#events{position:fixed;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 #spells{right:var(--edge)}
 #spells button{position:relative;display:flex;align-items:end}
 #spells svg{width:40px;height:40px;filter:drop-shadow(1px 2px 3px #081412be)}
@@ -53,9 +60,9 @@ h1,h2,h3,h4{font-family:var(--serif);font-weight:normal;margin:0}
 #spells strong{position:absolute;inset:8px 0 auto;font-size:19px;color:white}
 #spells .chosen svg{filter:drop-shadow(0 0 5px #ffe498)}
 #hint,#notifications{left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:75vw}
-#hint,#notifications div{padding:8px 13px;border-radius:4px;background:#132421ec;box-shadow:var(--shade);color:#eeddbc}
-#notifications{position:fixed;top:calc(11px + var(--height));display:grid;justify-items:center;gap:4px;pointer-events:none}
-#notifications .attack{background:#5f2829ed}
+#hint,#notifications{padding:8px 13px;border-radius:4px;background:#132421ec;box-shadow:var(--shade);color:#eeddbc}
+#notifications{position:fixed;top:calc(11px + var(--height));pointer-events:none;color:#ffc4a6}
+#notifications:empty{display:none}
 #tooltip{position:fixed;pointer-events:none;max-width:282px;z-index:10;color:#e3dfd2;font-size:14px;padding:9px 13px;line-height:1.4}
 #tooltip b{color:var(--gold);font-size:16px}
 #tooltip strong{color:#c5d6a6}
@@ -71,6 +78,7 @@ h1,h2,h3,h4{font-family:var(--serif);font-weight:normal;margin:0}
 .menu button{min-height:42px}
 .menu .line span{font-size:16px;font-weight:600}
 .menu small{font-weight:400}
+#slotStatus{float:right;font:600 14px/1.7 'Source Sans 3';color:#b4e8a7}
 .menu .line button{min-width:58px}
 .menu .line:has(svg) button{min-width:0;flex:1;white-space:nowrap;padding:7px 3px}
 .menu h2{margin-bottom:14px;font-size:24px}

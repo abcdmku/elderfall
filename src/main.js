@@ -8,7 +8,7 @@ import {drawHeader} from './header.js'
 import {realmMap} from './minimap.js'
 import {spellArt} from './art/spells.js'
 import {warmMotion} from './art/motion.js'
-import {campaignStep,panel,action as panelAction} from './panels.js'
+import {campaignStep,panel,action as panelAction,talentPoints} from './panels.js'
 import {inspect,action as inspectAction} from './inspect.js'
 import {unlock,mute,play} from './audio.js'
 import glyph from './glyphs.js'
@@ -30,7 +30,7 @@ function read(key){
 }
 function write(key,value){
  try{localStorage.setItem(prefix+key,JSON.stringify(value));return true}
- catch{if(storageOK)toast('Unable to save. Check available browser storage.','attack');storageOK=false;return false}
+ catch{if(storageOK)notify('Unable to save. Check available browser storage.');storageOK=false;return false}
 }
 const legacy=read('legacy')||{}
 let muted=!!read('muted')
@@ -47,7 +47,7 @@ const ui={tool:'',hover:null,selected:null,grid:false,cursor:null}
 let lastFrame=performance.now(),lastHud=0,lastSave=0,carry=0,menuScroll=0
 let pointer=null,touches=new Map(),pinch=0
 const ctx={
- build(id){ui.selected=null;select(id);hud()},get sim(){return sim},get selected(){return ui.selected},legacy,open,close,save,toast,
+ build(id){ui.selected=null;select(id);hud()},get sim(){return sim},get selected(){return ui.selected},legacy,open,close,save,notify,
  center(x,y,selected=null){ui.selected=selected;ui.hover=null;view.focus(x,y)},
  orderHero(id){ui.selected=null;ui.tool='hero'+id;hud()}
 }
@@ -59,11 +59,14 @@ function save(slot='auto'){
  write('legacy',legacy)
  return write(slot,sim.g)
 }
-function toast(text,kind='notice'){
- let node=document.createElement('div');node.className=kind;node.textContent=text
- $('notifications').append(node)
- while($('notifications').childElementCount>3)$('notifications').firstChild.remove()
- setTimeout(()=>node.remove(),3100)
+// Only a rejected command or a failed save needs an immediate explanation.
+// Normal gameplay events are already recorded in the campaign chronicle.
+let clearNotice
+function notify(text){
+ const el=$('notifications')
+ clearTimeout(clearNotice)
+ el.textContent=text
+ clearNotice=setTimeout(()=>{el.textContent=''},2600)
 }
 function menu(){
  if(page==='new')return `<div class="menu"><h2>Found a new kingdom</h2><p>A new continent will replace your autosave. Manual saves and hero experience, skills and equipment carry over.</p>${button('start','Generate continent','','primary')}${button('settings','Go back')}</div>`
@@ -74,7 +77,7 @@ function menu(){
  return `<div class="menu"><h2>Game menu</h2><p>World ${sim.g.seed} · ${timer(sim.g.time)} elapsed · ${storageOK?'Autosaves every 12 seconds':'Browser storage unavailable'}</p>
  ${button('close','Return to the realm','','primary')}
  <div class="line">${button('mute',glyph[muted?'speaker-slash':'speaker-high']+(muted?' Sound off':' Sound on'))}${button('grid',glyph.lightning+(ui.grid?' Hide grid':' Mana grid'))}</div>
- <hr><h3>Saved kingdoms</h3>
+ <hr><h3>Saved kingdoms <small id="slotStatus" role="status"></small></h3>
  ${[1,2,3].map(i=>{
   const s=read('slot'+i)
   return `<div class="line"><span>Slot ${i}<small>${s?'Wave '+s.wave+' · '+timer(s.time):'Empty'}</small></span>${button('save:'+i,s?'Overwrite':'Save')}${s?button('load:'+i,'Load'):''}</div>`
@@ -95,6 +98,7 @@ function open(next){
  tab=-1;page=next;ui.tool='';$('tooltip').hidden=true;$('veil').hidden=false
  $('dialog').classList.toggle('narrow',['settings','new','end'].includes(next))
  html('content',panel(next,ctx)||menu())
+ if(page==='settings'&&!same)$('slotStatus').textContent=''
  if(page==='map')realmMap(view,$('mini'),(x,y)=>{ctx.center(x,y);close()})
  $('dialog').scrollTop=menuScroll
  if(!same)$('dismiss').focus({preventScroll:true})
@@ -113,7 +117,11 @@ function select(id){
 }
 function list(){return Object.values(B).filter(d=>d.tab===tab&&(!d.need||sim.g.tech[d.need]))}
 function chooseSpell(id){
- if(sim.g.spell[id]>0||sim.g.mana<spells[id][2]){toast('Spell on cooldown or insufficient mana.');return}
+ if(sim.g.spell[id]>0||sim.g.mana<spells[id][2]){
+   const [name,,mana]=spells[id]
+   notify(sim.g.spell[id]>0?name+' ready in '+Math.ceil(sim.g.spell[id])+'s':name+' needs '+mana+' mana')
+   return
+ }
  tab=-1;ui.tool=ui.tool==='spell'+id?'':'spell'+id;ui.selected=null
 }
 function act(cmd){
@@ -124,14 +132,18 @@ function act(cmd){
  unlock();play('click')
  if(key==='p'){panelAction(cmd,ctx);hud();return}
  if(key==='i'){inspectAction(cmd,ctx);hud();return}
+ if(cmd==='heroes'){
+   const ready=sim.g.heroes.find(talentPoints)
+   if(ready){panelAction('p:hero:'+ready.id,ctx);return}
+ }
  if(modals.includes(cmd)){open(cmd);return}
  switch(key){
    case 'close':close();return
    case 'cancel':tab=-1;ui.tool='';ui.selected=null;break
    case 'mute':muted=!muted;mute(muted);if(!muted)unlock();write('muted',muted);open(page);break
    case 'grid':ui.grid=!ui.grid;close();break
-   case 'save':if(save('slot'+i)){open(page);toast('Saved to slot '+i)}break
-   case 'load':{const other=load('slot'+i);if(other)changeSim(other);else toast('Save could not be loaded.','attack');break}
+   case 'save':if(save('slot'+i)){open(page);$('slotStatus').textContent='Saved to slot '+i}break
+   case 'load':{const other=load('slot'+i);if(other)changeSim(other);else notify('Save could not be loaded.');break}
    case 'start':save();changeSim(new Game(null,undefined,legacy));break
    case 'speed':speed=i;if(i)lastSpeed=i;break
    case 'pause':speed=speed?0:lastSpeed;break
@@ -161,7 +173,8 @@ function price(items){
 function selection(d){
  const detail=d.damage?[d.damage+' damage',d.range&&d.range+' range',d.delay&&d.delay+'s reload'].filter(Boolean).join(' · '):
    d.line?'Drag to build':d.out?[d.node?'Near '+names[d.node]:d.river?'Riverbank':'','+'+d.qty+' '+(names[d.out]||'goods')+' / '+d.sec+'s'].filter(Boolean).join(' · '):d.desc
- return `<div><b>${d.name}</b><small>${detail}</small><div class="prices">${price(d.cost)}</div></div>`
+ const issue=ui.issue?.id===d.id&&performance.now()<ui.issue.until?ui.issue.text:''
+ return `<div><b>${d.name}</b><small${issue?' class="error" role="status"':''}>${issue||detail}</small><div class="prices">${price(d.cost)}</div></div>`
 }
 function drawToolbar(build){
  const open=tab>=0,choices=$('choices')
@@ -211,10 +224,21 @@ function hud(){
  const g=sim.g
  if(ui.selected?.b&&!sim.byId.has(ui.selected.b.num))ui.selected=null
  $('inspect').hidden=!ui.selected
+ if(ui.issue?.id!==ui.tool)ui.issue=null
  if(ui.selected)html('inspect',inspect(ctx))
  frameSelection()
  const step=drawHeader(sim,ui,speed,button,html,glyph)
- html('rail',button('research','Research','Research · R',g.study?'studying':'')+button('heroes','Heroes')+button('realm','Realm','Kingdom overview'))
+ const points=g.heroes.reduce((n,h)=>n+talentPoints(h),0)
+ const heroLabel=points?'Heroes · '+points+' talent point'+(points===1?'':'s')+' available':'Heroes'
+ html('rail',button('research','Research','Research · R',g.study?'studying':'')+
+   button('heroes','Heroes',heroLabel,points?'trainable':'')+button('realm','Realm','Kingdom overview'))
+ const rail=$('rail')
+ if(points)rail.querySelector('.trainable').setAttribute('aria-label',heroLabel)
+ if(g.study){
+   const t=tech[g.study.id],research=rail.querySelector('.studying')
+   research.style.setProperty('--progress',Math.min(100,100*(1-g.study.left/t.time))+'%')
+   research.dataset.tip=t.name+' · '+Math.ceil(g.study.left/sim.science)+'s remaining'
+ }
  html('spells',spells.map(([n,k,m,,desc],i)=>button('spell:'+i,spellArt[i]+'<small>'+'QEF'[i]+'</small><strong>'+(g.spell[i]?Math.ceil(g.spell[i]):'')+'</strong>',n+' · '+m+' mana · '+desc,(ui.tool==='spell'+i?'chosen ':'')+(g.spell[i]||g.mana<m?'cool':''))).join(''))
  drawToolbar(ui.tool?null:step.build)
  let msg='',tool=ui.tool,d=B[tool]
@@ -223,9 +247,6 @@ function hud(){
  else if(tool.startsWith('hero'))msg=heroes[+tool.at(-1)].name+' · Choose a destination'
  else if(!speed)msg='Paused '+button('pause','Resume')
  else if(ui.grid)msg='Mana grid · '+Math.floor(sim.supply)+' supply / '+sim.demand+' draw'+button('grid',glyph.x)
- else if(sim.outage)msg=button('mana',glyph.lightning+' '+sim.outage+' without power')
- else if(g.stock.food<=0)msg=button('population','Food shortage')
- else if(g.study)msg=button('research',tech[g.study.id].name+' · '+Math.ceil(g.study.left/sim.science)+'s')
  $('hint').classList.toggle('placing',!!d)
  $('hint').hidden=!msg||tab!==-1&&!d
  if(msg)html('hint',msg+(tool?button('cancel','×','Cancel'):''))
@@ -247,19 +268,27 @@ function tooltip(e){
  el.style.left=clamp(b.left+b.width/2-el.offsetWidth/2,6,innerWidth-el.offsetWidth-6)+'px'
  el.style.top=(b.top>el.offsetHeight+18?b.top-el.offsetHeight-9:b.bottom+9)+'px'
 }
-function place(x,y,drag=false,repeat=false,touch=false){
+function place(x,y,drag=false,repeat=false){
  const point=view.point(x,y),{x:a,y:b}=point
  const {x:i,y:j}=B[ui.tool]?buildCell(sim,point):{x:Math.round(a),y:Math.round(b)}
  if(!inside(i,j))return
  if(sim.g.lost||sim.g.won){open('end');return}
  if(B[ui.tool]){
    let err=sim.place(ui.tool,i,j)
-   if(err){if(!drag){if(touch||!ui.cursor)toast(err,'attack');play('error')}return}
+   if(err){
+     if(!drag){
+       ui.issue={id:ui.tool,text:err,until:performance.now()+2400}
+       play('error')
+       hud()
+     }
+     return
+   }
+   ui.issue=null
    play('place')
    if(!B[ui.tool].line&&!repeat){ui.tool='';tab=-1}
  }else if(ui.tool.startsWith('spell')){
    const id=+ui.tool.at(-1)
-   if(sim.cast(id,a,b)){play(['fire','ice','heal'][id]);ui.tool=''}else toast('Target explored land with enough mana.')
+   if(sim.cast(id,a,b)){play(['fire','ice','heal'][id]);ui.tool=''}else notify('Target explored land with enough mana.')
  }else if(ui.tool.startsWith('hero')){
    let h=sim.g.heroes.find(h=>h.id===+ui.tool.at(-1));h.tx=i;h.ty=j;ui.tool='';play('select')
  }else {
@@ -305,7 +334,7 @@ world.onpointermove=e=>{
 }
 world.onpointerup=e=>{
  touches.delete(e.pointerId)
- if(pointer&&!pointer.drag)place(e.clientX,e.clientY,false,e.shiftKey,e.pointerType==='touch')
+ if(pointer&&!pointer.drag)place(e.clientX,e.clientY,false,e.shiftKey)
  pointer=null
 }
 world.onpointercancel=e=>{touches.delete(e.pointerId);pointer=null}
@@ -386,7 +415,7 @@ function frame(now){
  }
  for(const e of sim.events.splice(0)){
    if(e.kind==='victory'||e.kind==='defeat'){save();open('end')}
-   else if(!e.text.includes('+15 wood'))toast(e.text,e.kind)
+   else $('events').textContent=e.text
    play(e.kind)
  }
  if(now-lastHud>220){hud();lastHud=now}

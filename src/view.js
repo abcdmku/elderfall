@@ -30,7 +30,7 @@ function stroke(c,pts,color,w=1.5,pattern=[],shift=0){
  c.stroke();c.setLineDash([]);c.lineDashOffset=0
 }
 // Flecks follow short ballistic arcs. The dust clears as the new roof settles.
-function upgradeBurst(c,view,f,roof,showLabel){
+function upgradeBurst(c,view,f,roof){
  const age=2.4-f.ttl,s=view.size,h=view.dy
  const [x,y]=view.ground(f.x,f.y),top=view.ground(f.x,f.y,roof)[1]
  const p=Math.min(1,age/1.15)
@@ -51,8 +51,6 @@ function upgradeBurst(c,view,f,roof,showLabel){
      stroke(c,[[px,py-rise],[px+s*.018*Math.sin(a),py-rise-s*.044]],'#fff4bb',1.9)
    }
  }
- c.globalAlpha=Math.min(1,f.ttl*2.2,age*6)
- if(showLabel)label(c,x,top-9-25*(1-Math.exp(-age*2.2)),B[f.id].name+'  ·  Level '+f.level,'#f9d68e')
  c.globalAlpha=1
 }
 function worksite(c,view,b,q){
@@ -211,7 +209,7 @@ export class View{
  }
  draw(time,ui,alpha=1){
   this.alpha=alpha
-  const S=this.sim,g=S.g,vs=this.valley,s=this.size,h=this.dy,c=this.el.getContext('2d')
+  const S=this.sim,g=S.g,vs=this.valley,s=this.size,c=this.el.getContext('2d')
   const d=B[ui.tool]
   let o=null,point=ui.cursor&&this.point(ui.cursor.x,ui.cursor.y)
   if(d&&point){
@@ -222,11 +220,6 @@ export class View{
   c.setTransform(this.dpr,0,0,this.dpr,0,0);c.clearRect(0,0,this.w,this.h);c.lineCap='round'
   this.atmosphere(c,time)
   const selected=ui.selected,active=selected?.b||selected?.h||selected?.p||selected?.n
-  if(o?.error){
-    const [x,y]=this.ground(o.x,o.y)
-    label(c,x,y+h*.88,o.error,'#ffb09a')
-  }
-  let plan
   for(let q of vs.picks)if(q.data.b){
     const b=q.o
     const [x,y]=this.ground(b.x,b.y,q.height+.08)
@@ -234,11 +227,6 @@ export class View{
     else if(b.hp<B[b.id].hp*b.level){
       c.fillStyle='#19221d';c.fillRect(x-21,y-2,42,5)
       c.fillStyle='#add580';c.fillRect(x-20,y-1,40*b.hp/(B[b.id].hp*b.level),3)
-    }
-    if(!b.ok||b.off)label(c,x,y,b.off?'Ⅱ':'!','#fec48c')
-    else if(B[b.id].input&&!b.plan){
-      plan??=S.productionPlan()
-      if(S.productionStatus(b,plan).startsWith('Needs'))ring(c,x,y,4,4,'#edbc62','#5e3d26',1.7)
     }
   }
   for(let m of g.monsters){
@@ -259,20 +247,10 @@ export class View{
   for(let f of S.fx){
     if(f.k==='upgrade'){
       const q=vs.picks.find(q=>q.data.b?.num===f.num)
-      if(q)upgradeBurst(c,this,f,q.height,this.w>800||selected?.b!==q.o)
+      if(q)upgradeBurst(c,this,f,q.height)
       continue
     }
-    if(f.k==='delivery'){
-      const [x,y]=this.ground(f.x,f.y,.5)
-      c.globalAlpha=Math.min(1,f.ttl*2.6,(1.5-f.ttl)*6)
-      c.font='600 16px "Source Sans 3"';c.textAlign='center'
-      const text='+'+f.n+' '+names[f.id],py=y-20*(1.5-f.ttl)
-      c.lineWidth=3;c.strokeStyle='#202719db';c.strokeText(text,x,py)
-      c.fillStyle='#fff3c0';c.fillText(text,x,py)
-      c.globalAlpha=1
-      continue
-    }
-    if(f.magic||f.duration||f.k==='emerge')continue
+    if(f.magic||f.duration||f.k==='emerge'||f.k==='delivery')continue
     let [x,y]=this.ground(f.x,f.y,.32),color=f.k==='build'?'#ffdf79':f.k==='hurt'?'#ff3c13':'#ffdf8a'
     let r=f.k==='build'?.82:.53
     let t=clamp(f.ttl/(r>.6?.65:.24),0,1)

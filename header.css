@@ -49,6 +49,13 @@
   filter:drop-shadow(0 2px 2px #0a1615b3);pointer-events:none
 }
 #resources .res-mana{position:relative;margin-left:9px}
+#resources .vial{position:relative}
+#resources .vial svg{
+  display:none;position:absolute;left:-9%;bottom:-6%;width:62%;height:62%;
+  color:#ffac75;filter:drop-shadow(0 1px 1px #101714) drop-shadow(0 0 1px #101714)
+}
+#resources .shortage .vial svg{display:block}
+#resources .res-food.shortage output{color:#ffac84}
 #resources .res-mana::before{
   content:"";position:absolute;left:calc(-.62vw - 5px);height:21px;width:1px;background:#d7cfaf66
 }

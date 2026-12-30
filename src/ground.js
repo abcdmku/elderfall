@@ -129,7 +129,12 @@ export class GroundMarks{
    this.right=Math.min(center,Math.ceil((view.x+rx)*landSteps))
    this.top=Math.max(-center,Math.floor((view.y-rz)*landSteps))
    this.bottom=Math.min(center,Math.ceil((view.y+rz)*landSteps))
-   if(ui.grid||d?.power||d?.link)for(const [a,b] of sim.links)this.route([a,b],a.ok?0x93ece7:0xf47457)
+   if(ui.grid||d?.power||d?.link){
+     for(const [a,b] of sim.links)this.route([a,b],a.ok?0x93ece7:0xf47457)
+     if(sim.outage)for(const b of g.builds){
+       if(!b.plan&&!b.off&&!b.ok)this.circle(b,.72,0xff825c,2.5,.15)
+     }
+   }
    if(gate)this.route(sim.approach(gate),0xff9667)
    const selected=ui.selected,active=selected?.b||selected?.n||selected?.h||selected?.p
    if(active){

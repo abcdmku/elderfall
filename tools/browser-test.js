@@ -5,6 +5,7 @@ import { resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { View } from '../src/view.js'
+import { Game } from '../src/game.js'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const fixture = 'http://local.test/elderfall/'
@@ -35,6 +36,40 @@ const camera = Object.assign(Object.create(View.prototype), {
 })
 camera.refresh()
 const tile = (x, y) => page.mouse.click(...camera.screen(x, y))
+
+// Reproduce a level-up during an outage in the rain on the narrow HUD.
+async function checkBattleHud() {
+  const sim=new Game(null,565782), {g}=sim
+  Object.assign(g,{time:568,weather:1,weatherAt:620,wave:5,waves:4,active:true})
+  Object.assign(g.heroes[0],{level:3,xp:115,path:[1,1]})
+  const smelter=sim.create('smelt',5,1)
+  smelter.plan=false
+  sim.spawn({kind:0,b:0,entry:{x:3,y:0}})
+  g.monsters[0].hp=0
+  g.spawn.push({kind:0,b:0,at:g.time+60})
+  await page.setViewportSize({width:390,height:650})
+  await page.evaluate(data=>localStorage.setItem('elderfall:v1:slot2',data),sim.save())
+  await click('settings')
+  await click('load:2')
+  await visible('#rail .trainable')
+  await visible('.res-mana.shortage .vial svg')
+  assert.equal(await page.locator('#notifications:visible, #hint:visible').count(),0,'Passive battle popup')
+  await click('heroes')
+  await visible('#dialog:has-text("1 point available")')
+  await click('p:skill:0:0')
+  await close()
+  await hidden('#rail .trainable')
+  await click('quests')
+  await click('p:open:history')
+  await visible('.pd-log:has-text("Aldren reached level 4")')
+  await close()
+  await click('mana')
+  await click('p:site:'+smelter.num)
+  await visible('#inspect:has-text("No grid connection")')
+  await click('i:toggle')
+  await hidden('.res-mana .vial svg')
+  console.log('Quiet battle HUD, talents, chronicle and power troubleshooting passed')
+}
 
 // Compare both composited canvases while time is paused. The arrow range
 // covers the keep and the meadow to its right. Only exposed land should change.
@@ -77,7 +112,7 @@ async function graphics() {
 async function ready() {
   await page.waitForSelector('#world[data-ready], #failure:not([hidden])', { timeout: 45000 })
   assert.equal(await page.locator('#world[data-ready]').count(), 1, 'Game startup failed')
-  assert.equal(await page.locator('#veil:visible, #tooltip:visible, #notifications div').count(), 0, 'Unexpected startup popup')
+  assert.equal(await page.locator('#veil:visible, #tooltip:visible, #notifications:visible').count(), 0, 'Unexpected startup popup')
   await visible('#world')
   await visible('#landscape')
   await visible('#clock')
@@ -148,6 +183,8 @@ async function run() {
   await click('pick:arrow')
   await tile(1, 2)
   await visible('#hint:has-text("Arrow Tower")')
+  await visible('#hint .error:has-text("Road")')
+  await hidden('#notifications')
   await tile(4, -1)
   await page.keyboard.press('g')
   await visible('#hint:has-text("Mana grid")')
@@ -165,12 +202,14 @@ async function run() {
   await visible('#study-mining:has-text("In progress")')
   await close()
   await visible('#rail .studying')
+  await hidden('#hint')
   await hidden('#rail .studying')
   await page.keyboard.press('r')
   await visible('#study-mining:has-text("Complete")')
   await close()
   await click('settings')
   await click('save:1')
+  await visible('#slotStatus:has-text("Saved to slot 1")')
   const before = await slot(1)
   assert.ok(before.tech.mining && before.made.wood > 0)
   assert.equal(before.builds.find(b => b.id === 'farm').level, 2)
@@ -259,6 +298,7 @@ async function run() {
     await page.locator('#mini').click()
     await hidden('#dialog')
   }
+  await checkBattleHud()
   await graphics()
   assert.deepEqual(errors, [])
   console.log('Browser smoke passed for', url)

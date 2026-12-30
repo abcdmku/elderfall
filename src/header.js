@@ -16,22 +16,26 @@ const $=id=>document.getElementById(id)
 const counters=new Map()
 const timer=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
 
-function resources(sim,button,html){
+function resources(sim,button,html,glyph){
  const g=sim.g
  if(!counters.size){
    html('resources',Object.entries(labels).map(([id,name])=>button(
      id==='people'?'population':id==='mana'?'mana':'inventory',
-     miniature(id)+'<output></output>',name,'res-'+id)).join(''))
+     (id==='mana'?'<span class="vial">'+miniature(id)+glyph.lightning+'</span>':miniature(id))+
+     '<output></output>',name,'res-'+id)).join(''))
    for(const id of Object.keys(labels))counters.set(id,$('resources').querySelector('.res-'+id))
  }
  for(const [id,node] of counters){
    const value=id==='people'?g.people+'/'+sim.beds:id==='mana'?Math.floor(g.mana):g.stock[id]
    const sub=id==='people'?g.happy+'% happiness':id==='mana'?Math.round(sim.supply)+' supply / '+sim.demand+' draw':sim.storage+' capacity'
-   const name=labels[id]+' '+value
+   const warning=id==='mana'&&sim.outage?sim.outage+' unpowered · Open Mana Grid':
+     id==='food'&&value<=0?'Food shortage':''
+   const name=labels[id]+' '+value+(warning?' · '+warning:'')
    const output=node.lastElementChild
+   node.classList.toggle('shortage',!!warning)
+   if(node.getAttribute('aria-label')!==name)node.setAttribute('aria-label',name)
    if(output.textContent!==String(value)){
      output.textContent=value
-     node.setAttribute('aria-label',name)
      output.classList.toggle('long',String(value).length>4)
    }
    node.dataset.tip=name+' · '+sub
@@ -50,7 +54,7 @@ export function drawHeader(sim,ui,speed,button,html,glyph){
    button('quests','<b><i>Reclaim </i>Elderfall</b><small>'+progress+'<i> portals sealed</i></small>','Reclaim Elderfall · '+progress+' portals sealed','campaign')+
    button('objective',step.text+'<i aria-hidden="true">›</i>','','step'))
  $('objective').querySelector('.step').hidden=!!ui.tool
- resources(sim,button,html)
+ resources(sim,button,html,glyph)
  html('clock',button('pause',speed?glyph.pause:glyph.play,(speed?'Pause':'Resume')+' · Space',speed?'':'on')+
    [1,2,4].map(i=>button('speed:'+i,i+'×',i+'× speed',speed===i?'on':'')).join('')+
    button('settings',glyph.gear,'Game menu'))
