@@ -181,15 +181,19 @@ export class Game{
  issue(id,x,y){
   const d=B[id],i=index(x,y),g=this.g
   if(!Object.hasOwn(B,id)||id==='nexus')return 'Choose a structure.'
-  if(!Number.isInteger(x)||!Number.isInteger(y)||!inside(x,y)||!this.claim[i])return 'Outside your border. Extend it with a Claim Stone.'
+  if(!Number.isInteger(x)||!Number.isInteger(y)||!inside(x,y))return 'Choose a tile on the map.'
+  if(!this.claim[i])return d.claim?'Place just inside your border.':'Extend your border with a Claim Stone.'
   if(d.need&&!g.tech[d.need])return 'Research '+tech[d.need].name+' first.'
-  if(this.at.has(i)||g.rifts.some(p=>p.x===x&&p.y===y)||Math.abs(x)<2&&Math.abs(y)<2)return 'This space is occupied.'
-  if(x===-1&&y===2&&id!=='road')return 'Keep the gatehouse entrance clear.'
-  if(g.roads[i])return id==='road'?'Already paved.':'Road · Build beside the path.'
+  if(this.at.has(i)||g.rifts.some(p=>p.x===x&&p.y===y)||Math.abs(x)<2&&Math.abs(y)<2)return 'Choose an empty tile.'
+  if(x===-1&&y===2&&id!=='road')return 'Keep the gatehouse clear.'
+  if(g.roads[i])return id==='road'?'Already paved.':'Road here. Build beside it.'
   if(!d.road&&this.map.ground[i])return 'Choose dry land.'
-  if(d.river&&![[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>inside(x+a,y+b)&&this.map.ground[index(x+a,y+b)]))return 'Choose a riverbank.'
-  if(d.node&&!this.nearDeposit(d.node,x,y))return 'Needs '+names[d.node]+' within 2½ tiles.'
-  if(!contains(g.stock,d.cost))return 'Insufficient materials.'
+  if(d.river&&![[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>inside(x+a,y+b)&&this.map.ground[index(x+a,y+b)]))return 'Build next to the river.'
+  if(d.node&&!this.nearDeposit(d.node,x,y))return 'Build within 2½ tiles of '+names[d.node]+'.'
+  for(const k in d.cost){
+    const missing=d.cost[k]-(g.stock[k]||0)
+    if(missing>0)return 'Need '+missing+' more '+names[k]+'.'
+  }
   return ''
  }
  nearDeposit(k,x,y){

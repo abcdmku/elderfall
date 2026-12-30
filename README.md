@@ -18,10 +18,12 @@ Use a current browser with **WebGL 2** and GPU acceleration enabled.
 
 | Action | Input |
 | --- | --- |
-| Inspect a tile or place a selected building | Click or tap |
+| Select a building, deposit or unit, or place a structure | Click or tap |
+| See more actions for a selection | Choose Details in the bottom bar |
+| Inspect open land | Press and hold, then release |
 | Pan | Drag, use WASD or tap a location on the world map |
 | World map | Select Elderfall at the top, then Portals, or press M |
-| Storage, mana grid or citizens | Tap the matching resource at the top |
+| Check supplies, mana or citizens | Tap the counter at the top. Select All stock or Details for the full breakdown |
 | Track deliveries | Select a Warehouse → View deliveries |
 | Zoom | Mouse wheel or pinch |
 | Open a construction category, then choose a building within it | 1–6 |
@@ -30,6 +32,8 @@ Use a current browser with **WebGL 2** and GPU acceleration enabled.
 | Select Fireball / Frost Nova / Regrowth | Q / E / F, then choose a target |
 | Pause or resume | Space |
 | Cancel / close / open the game menu when idle | Esc |
+
+The game keeps running while you inspect buildings, manage heroes or choose research. Use the pause control or Space to plan during a battle.
 
 The game autosaves every 12 seconds. The gear menu has three manual slots. Starting a new campaign replaces the autosave and preserves manual saves and hero progression. Saves use browser `localStorage` and stay with that site and browser profile. Clearing site data removes them.
 

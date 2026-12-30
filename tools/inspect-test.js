@@ -27,6 +27,14 @@ function checkBuildings(){
     ui.selected = {kind:'building',b}
     hud()
     const check = (condition,issue) => { if(!condition)issues.push(d.name+' '+issue) }
+    const dockTop=innerHeight-parseFloat(getComputedStyle(document.querySelector('#hud'),'::before').height)
+    check(pane.getBoundingClientRect().top>=dockTop-1,'over the battlefield')
+    for(const control of ['.ix-main','.ix-details','.ix-close']){
+      const el=pane.querySelector(control), box=el?.getBoundingClientRect()
+      check(box&&box.width>0&&box.top>=dockTop-1&&box.bottom<=innerHeight+1&&
+        el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)),'missing quick control '+control)
+    }
+    pane.querySelector('.ix-details').click()
     check(pane.innerText.includes(d.name),'missing name')
     const labels = Array.from(pane.querySelectorAll('[aria-label],[title]'),el=>el.ariaLabel+' '+el.title)
     check(!/<\/?\w+|(?:title|aria-label|class|style)=["']/.test([pane.innerText,...labels].join(' ')),'markup in copy')
@@ -68,7 +76,7 @@ try {
   await page.waitForSelector('#world[data-ready]')
   await page.locator('#clock [data-cmd="pause"]').tap()
   await page.evaluate(()=>document.fonts.ready)
-  for(const [width,height] of [[1440,900],[320,568],[390,660]]){
+  for(const [width,height] of [[1440,900],[320,568],[390,660],[736,380]]){
     await page.setViewportSize({width,height})
     const {count,issues}=await page.evaluate(checkBuildings)
     assert.deepEqual(issues,[],width+'px inspector')
@@ -98,6 +106,7 @@ try {
     const {sim,ui}=window.capture, b=ui.selected.b
     return [sim.target(b),b.off,!!b.upgrading]
   })
+  await tap('details')
   await tap('more')
   assert.deepEqual(await state(),[96,false,false])
   await tap('less')

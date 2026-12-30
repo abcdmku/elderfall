@@ -33,7 +33,7 @@ void main(){
  float aa=max(.003,fwidth(d));
  float edge=1.-smoothstep(brush.z*.5-aa*.5,brush.z*.5+aa*.5,abs(d));
  float opacity=max(edge,brush.w*step(d,0.));
- if(kind>=0.){
+ if(kind>=0.&&brush.y>=0.){
    float dash=fract(3.7*(p.x+brush.y)-time*1.28);
    opacity*=mix(.28,1.,smoothstep(.0,.09,dash)*(1.-smoothstep(.55,.64,dash)));
  }
@@ -65,7 +65,8 @@ export class GroundMarks{
    }
    this.mesh.geometry.dispose();this.mesh.geometry=g;this.data=data
  }
- // kind -1 is a circle, -2 a square. For a line kind is its length.
+ // kind -1 is a circle, -2 a square. Lines use their length and dash
+ // offset in place of kind and radius. A negative offset is a solid line.
  patch(x,z,kind,radius,width,fill,tone,alpha=1,u=1,v=0){
    const pad=width+this.pixel*2,reach=(kind<0?radius:0)+pad
    const dx=kind<0?0:u*kind,dz=kind<0?0:v*kind
@@ -96,6 +97,31 @@ export class GroundMarks{
  circle(o,r,color,width=2,fill=.07,alpha=1){
    this.patch(o.x,o.y,-1,r,width*this.pixel,fill,color,alpha)
  }
+ frontier(sim,id,o,cx,cz){
+   // Follow the *union* of existing claims. Only light up usable lots on
+   // its inside edge, even where roads or a river interrupt the frontier.
+   const r=B[id].claim,claim=sim.claim
+   const x0=Math.round(this.left/landSteps),x1=Math.round(this.right/landSteps)
+   const z0=Math.round(this.top/landSteps),z1=Math.round(this.bottom/landSteps)
+   const edge=(x,z,u,v)=>this.patch(x,z,1,-1,2.3*this.pixel,0,0xffdf87,.95,u,v)
+   for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
+     const i=index(x,z)
+     if(!claim[i]){
+       // Match Game.explore's tile-centre test. Already owned ground stays clear.
+       if(o&&!o.error&&(x-o.x)**2+(z-o.y)**2<=r*r)this.patch(x,z,-2,.5,0,1,0x79ffcf,.22)
+       continue
+     }
+     const west=x>-R&&!claim[index(x-1,z)],east=x<R&&!claim[index(x+1,z)]
+     const north=z>-R&&!claim[index(x,z-1)],south=z<R&&!claim[index(x,z+1)]
+     if(west)edge(x-.5,z-.5,0,1)
+     if(east)edge(x+.5,z-.5,0,1)
+     if(north)edge(x-.5,z-.5,1,0)
+     if(south)edge(x-.5,z+.5,1,0)
+     const rim=west||east||north||south
+     const alpha=rim?.74:.32*(1-Math.hypot(x-cx,z-cz)/8)
+     if(alpha>0&&!sim.issue(id,x,z))this.patch(x,z,-2,.46,1.2*this.pixel,rim?.28:.05,0xffe9a9,alpha)
+   }
+ }
  route(points,color){
    let distance=0
    for(let i=1;i<points.length;i++){
@@ -119,7 +145,7 @@ export class GroundMarks{
      sim.fx.some(f=>f.k==='build'||f.k==='upgrade')
    const key=moving?null:[view.x,view.y,view.size,view.w,view.h,sim.revision,sim.links,
      ui.selected,ui.hover,ui.tool,ui.grid,gate,o?.error,o?.x??point?.x,o?.y??point?.y,
-     d?.node&&Object.entries(d.cost).every(([k,n])=>g.stock[k]>=n)]
+     (d?.node||d?.claim)&&Object.entries(d.cost).every(([k,n])=>g.stock[k]>=n)]
    if(key&&this.previous&&key.every((value,i)=>value===this.previous[i]))return
    this.previous=key
    this.vertices=this.indices=0
@@ -145,7 +171,8 @@ export class GroundMarks{
    }
    if(d){
      const cx=o?.x??Math.round(view.x),cz=o?.y??Math.round(view.y)
-     for(let i=-7;i<=7;i++)for(let j=-7;j<=7;j++){
+     if(d.claim)this.frontier(sim,ui.tool,o,cx,cz)
+     else for(let i=-7;i<=7;i++)for(let j=-7;j<=7;j++){
        const x=cx+i,z=cz+j
        if(!inside(x,z)||!sim.claim[index(x,z)]||sim.at.has(index(x,z))||g.roads[index(x,z)])continue
        if(d.node&&sim.issue(ui.tool,x,z))continue
@@ -153,7 +180,7 @@ export class GroundMarks{
        this.patch(x,z,-2,.484,1.15*this.pixel,d.node?.25:.025,0xffe9a9,fade*(d.node?.8:.4))
      }
      if(o){
-       const color=o.error?0xfb7856:0xf3ffb5,r=d.range||d.claim||d.link
+       const color=o.error?0xfb7856:0xf3ffb5,r=d.range||d.link
        if(r)this.circle(o,r,color,2,.12,.88)
        this.patch(o.x,o.y,-2,.475,3*this.pixel,.25,color)
        if(!o.error&&(d.out||d.road||d.storage))this.route(sim.pathTo(o.x,o.y),0xffedb1)

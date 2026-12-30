@@ -1,5 +1,5 @@
 import {Game,contains} from './game.js'
-import {clamp,inside} from './world.js'
+import {clamp,inside,index} from './world.js'
 import {B,tabs,spells,heroes,names,tech} from './catalog.js'
 import {View} from './view.js'
 import {buildCell} from './land.js'
@@ -22,7 +22,8 @@ function html(id,str){
 const timer=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
 const cost=o=>Object.entries(o||{}).map(([k,n])=>n+' '+names[k]).join(' · ')
 
-const modals=['mana','inventory','population','freight','research','heroes','rifts','history','quests','settings','new','end']
+const modal=id=>['settings','new','end'].includes(id)
+const panels=['mana','inventory','population','freight','research','heroes','rifts','history','quests']
 const prefix='elderfall:v1:'
 let storageOK=true
 function read(key){
@@ -42,9 +43,9 @@ function load(slot){
 }
 let sim
 let view
-let speed=1,lastSpeed=1,page='',tab=-1,started=false,pressed=false
+let speed=1,lastSpeed=1,page='',resource='',tab=-1,started=false,pressed=false
 const ui={tool:'',hover:null,selected:null,grid:false,cursor:null}
-let lastFrame=performance.now(),lastHud=0,lastSave=0,carry=0,menuScroll=0
+let lastFrame=performance.now(),lastHud=0,lastSave=0,carry=0,lastPanel=0
 let pointer=null,touches=new Map(),pinch=0
 const ctx={
  build(id){ui.selected=null;select(id);hud()},get sim(){return sim},get selected(){return ui.selected},legacy,open,close,save,notify,
@@ -59,14 +60,9 @@ function save(slot='auto'){
  write('legacy',legacy)
  return write(slot,sim.g)
 }
-// Only a rejected command or a failed save needs an immediate explanation.
-// Normal gameplay events are already recorded in the campaign chronicle.
-let clearNotice
 function notify(text){
- const el=$('notifications')
- clearTimeout(clearNotice)
- el.textContent=text
- clearNotice=setTimeout(()=>{el.textContent=''},2600)
+ if(page==='settings')$('slotStatus').textContent=text
+ else ui.notice={text,selected:ui.selected,until:performance.now()+2600}
 }
 function menu(){
  if(page==='new')return `<div class="menu"><h2>Found a new kingdom</h2><p>A new continent will replace your autosave. Manual saves and hero experience, skills and equipment carry over.</p>${button('start','Generate continent','','primary')}${button('settings','Go back')}</div>`
@@ -92,20 +88,37 @@ function changeSim(newSim){
  save();close()
 
 }
-function open(next){
- const same=page===next
- menuScroll=same?$('dialog').scrollTop:0
- tab=-1;page=next;ui.tool='';$('tooltip').hidden=true;$('veil').hidden=false
- $('dialog').classList.toggle('narrow',['settings','new','end'].includes(next))
- html('content',panel(next,ctx)||menu())
- if(page==='settings'&&!same)$('slotStatus').textContent=''
+function updatePanel(){
+ lastPanel=performance.now()
+ html('content',panel(page,ctx,resource))
  if(page==='rifts')drawMap(view,$('mini'),(x,y)=>{ctx.center(x,y);close()})
- $('dialog').scrollTop=menuScroll
- if(!same)$('dismiss').focus({preventScroll:true})
+}
+function open(next,item=''){
+ const same=page===next&&resource===item,blocking=modal(next)
+ resource=item
+ tab=-1;page=next;ui.tool='';ui.notice=null;$('tooltip').hidden=true;$('veil').hidden=false
+ $('veil').classList.toggle('docked',!blocking)
+ $('hud').classList.toggle('reading',!blocking)
+ const dialog=$('dialog')
+ dialog.classList.toggle('narrow',blocking)
+ dialog.classList.toggle('brief',!!item)
+ if(blocking)dialog.setAttribute('aria-modal','true')
+ else dialog.removeAttribute('aria-modal')
+ dialog.setAttribute('role',blocking?'dialog':'region')
+ if(blocking)html('content',menu())
+ else updatePanel()
+ if(!same){
+   dialog.scrollTop=0
+   if(blocking)$('dismiss').focus({preventScroll:true})
+ }
  hud()
 }
+function hidePanel(){
+ page=resource='';$('veil').hidden=true;$('dismiss').blur()
+ $('hud').classList.remove('reading')
+}
 function close(){
- if(page){page='';$('veil').hidden=true;$('dismiss').blur()}
+ if(page)hidePanel()
  else{ui.selected=null;ui.tool='';tab=-1}
  $('tooltip').hidden=true;hud()
 }
@@ -124,19 +137,24 @@ function chooseSpell(id){
  }
  tab=-1;ui.tool=ui.tool==='spell'+id?'':'spell'+id;ui.selected=null
 }
-function act(cmd){
- ui.hover=null
+function act(cmd,item=''){
+ ui.hover=ui.notice=null
  if(cmd==='objective')cmd=campaignStep(sim).cmd
  const [key,arg]=cmd.split(':'),i=+arg
  $('tooltip').hidden=true
  unlock();play('click')
  if(key==='p'){panelAction(cmd,ctx);hud();return}
  if(key==='i'){inspectAction(cmd,ctx);hud();return}
+ if(page&&!modal(page)&&cmd!=='close'&&key!=='speed'&&cmd!=='pause'){
+   const same=cmd===page&&item===resource
+   hidePanel();ui.selected=null
+   if(same){hud();return}
+ }
  if(cmd==='heroes'){
    const ready=sim.g.heroes.find(talentPoints)
    if(ready){panelAction('p:hero:'+ready.id,ctx);return}
  }
- if(modals.includes(cmd)){open(cmd);return}
+ if(modal(cmd)||panels.includes(cmd)){open(cmd,item);return}
  switch(key){
    case 'close':close();return
    case 'cancel':tab=-1;ui.tool='';ui.selected=null;break
@@ -168,13 +186,19 @@ function act(cmd){
 
 const categories=['lumber','house','arrow','well','forge','cart']
 function price(items){
- return Object.entries(items).map(([k,n])=>`<span class="price${sim.g.stock[k]<n?' error':''}">${miniature(k)}${n} ${names[k]}</span>`).join('')
+ return Object.entries(items).map(([k,n])=>`<span class="price${sim.g.stock[k]<n?' error':''}" aria-label="${n} ${names[k]}">${miniature(k)}${n}<span>${names[k]}</span></span>`).join('')
+}
+const shortDescription={
+ store:'+500 per resource · 2 crews',cart:'Double cargo · Faster roads',
+ portal:'Transport crews to the Nexus',sky:'3 flying crews',battery:'120 reserve power',
+ well:'+14 power · Recharges mana',academy:'+50% research speed',gate:'Slows nearby enemies'
 }
 function selection(d){
- const detail=d.damage?[d.damage+' damage',d.range&&d.range+' range',d.delay&&d.delay+'s reload'].filter(Boolean).join(' · '):
-   d.line?'Drag to build':d.out?[d.node?'Near '+names[d.node]:d.river?'Riverbank':'','+'+d.qty+' '+(names[d.out]||'goods')+' / '+d.sec+'s'].filter(Boolean).join(' · '):d.desc
+ const detail=d.claim?'Place inside the border · +'+Math.floor(d.claim)+' tiles':
+   d.damage?[d.damage+' damage',d.range&&d.range+' range',d.delay&&d.delay+'s reload'].filter(Boolean).join(' · '):
+   d.line?'Drag to build':d.out?[d.node?'Near '+names[d.node]:d.river?'Riverbank':'','+'+d.qty+' '+(names[d.out]||'goods')+' / '+d.sec+'s'].filter(Boolean).join(' · '):shortDescription[d.id]||d.desc
  const issue=ui.issue?.id===d.id&&performance.now()<ui.issue.until?ui.issue.text:''
- return `<div><b>${d.name}</b><small${issue?' class="error" role="status"':''}>${issue||detail}</small><div class="prices">${price(d.cost)}</div></div>`
+ return `<div><b>${d.name}</b><small${issue?' class="error"':''}>${issue||detail}</small><div class="prices">${price(d.cost)}</div></div>`
 }
 function drawToolbar(build){
  const open=tab>=0,choices=$('choices')
@@ -194,21 +218,19 @@ $('choices').addEventListener('wheel',e=>{
    $('choices').scrollLeft+=e.deltaY
  }
 },{passive:false})
-// A phone's inspector covers the lower part of the valley. Keep the subject
-// in view, and return to the old camera on dismissal unless the player moved it.
-let inspected=null,shift=null
+// Only an explicitly expanded inspector can displace the selected object.
+let inspected=null,large=false,shift=null
 function frameSelection(){
- const selected=ui.selected
- if(selected===inspected)return
- inspected=selected
+ const selected=ui.selected,panel=$('inspect'),expanded=!!selected&&!!panel.querySelector('.ix-expanded')
+ if(selected===inspected&&large===expanded)return
+ inspected=selected;large=expanded
  if(shift&&view.x===shift.x&&view.y===shift.y&&view.z===shift.z&&view.sim===shift.sim){
    view.pan(shift.fromX,shift.fromY)
  }
  shift=null
  if(!selected)return
- const panel=$('inspect')
  panel.scrollTop=0
- if(panel.offsetWidth<view.w-1)return
+ if(!expanded||panel.offsetWidth<view.w-1)return
  const o=selected.b||selected.n||selected.h||selected.p||selected
  const top=$('top').offsetHeight,bottom=panel.getBoundingClientRect().top
  const [px,py]=view.ground(o.x,o.y)
@@ -223,10 +245,13 @@ function hud(){
  if(pressed||!view)return
  const g=sim.g
  if(ui.selected?.b&&!sim.byId.has(ui.selected.b.num))ui.selected=null
- $('inspect').hidden=!ui.selected
+ if(ui.notice&&(ui.notice.selected!==ui.selected||performance.now()>=ui.notice.until))ui.notice=null
+ $('inspect').hidden=!ui.selected||!!page
  if(ui.issue?.id!==ui.tool)ui.issue=null
- if(ui.selected)html('inspect',inspect(ctx))
- frameSelection()
+ if(!page){
+   if(ui.selected)html('inspect',inspect(ctx,ui.notice?.text))
+   frameSelection()
+ }
  const step=drawHeader(sim,ui,speed,button,html,glyph)
  const points=g.heroes.reduce((n,h)=>n+talentPoints(h),0)
  const heroLabel=points?'Heroes · '+points+' talent point'+(points===1?'':'s')+' available':'Heroes'
@@ -243,18 +268,18 @@ function hud(){
  drawToolbar(ui.tool?null:step.build)
  let msg='',tool=ui.tool,d=B[tool]
  if(d)msg=selection(d)
- else if(tool.startsWith('spell'))msg=spells[+tool.at(-1)][0]+' · Choose a target'
- else if(tool.startsWith('hero'))msg=heroes[+tool.at(-1)].name+' · Choose a destination'
- else if(!speed)msg='Paused '+button('pause','Resume')
- else if(ui.grid)msg='Mana grid · '+Math.floor(sim.supply)+' supply / '+sim.demand+' draw'+button('grid',glyph.x)
+ else if(tool.startsWith('spell'))msg=spells[+tool.at(-1)][0]+' · Aim'
+ else if(tool.startsWith('hero'))msg='Move '+heroes[+tool.at(-1)].name
+ else if(ui.grid)msg='Mana grid · '+sim.demand+'/'+Math.floor(sim.supply)+button('grid','×','Hide grid')
+ if(ui.notice&&!d)msg=ui.notice.text
  $('hint').classList.toggle('placing',!!d)
- $('hint').hidden=!msg||tab!==-1&&!d
+ $('hint').hidden=!msg||!!page||!!ui.selected||tab!==-1&&!d
  if(msg)html('hint',msg+(tool?button('cancel','×','Cancel'):''))
  $('world').style.cursor=ui.tool?'crosshair':ui.hover&&ui.hover.kind!=='tile'?'pointer':'grab'
 }
 function tooltip(e){
  const target=e.target.closest('button,[data-tip]')
- if(!target||page||e.pointerType==='touch'){$('tooltip').hidden=true;return}
+ if(!target||page||ui.tool||e.pointerType==='touch'){$('tooltip').hidden=true;return}
  let text=target.dataset.tip||'',k=target.dataset.cmd||''
  if(k.startsWith('pick:')){
    const d=B[k.slice(5)]
@@ -268,7 +293,8 @@ function tooltip(e){
  el.style.left=clamp(b.left+b.width/2-el.offsetWidth/2,6,innerWidth-el.offsetWidth-6)+'px'
  el.style.top=(b.top>el.offsetHeight+18?b.top-el.offsetHeight-9:b.bottom+9)+'px'
 }
-function place(x,y,drag=false,repeat=false){
+function place(x,y,drag=false,repeat=false,inspectLand=false){
+ if(page){hidePanel();ui.selected=null;hud();return}
  const point=view.point(x,y),{x:a,y:b}=point
  const {x:i,y:j}=B[ui.tool]?buildCell(sim,point):{x:Math.round(a),y:Math.round(b)}
  if(!inside(i,j))return
@@ -288,13 +314,14 @@ function place(x,y,drag=false,repeat=false){
    if(!B[ui.tool].line&&!repeat){ui.tool='';tab=-1}
  }else if(ui.tool.startsWith('spell')){
    const id=+ui.tool.at(-1)
-   if(sim.cast(id,a,b)){play(['fire','ice','heal'][id]);ui.tool=''}else notify('Target explored land with enough mana.')
+   if(sim.cast(id,a,b)){play(['fire','ice','heal'][id]);ui.tool='';ui.notice=null}else notify('Aim on explored land.')
  }else if(ui.tool.startsWith('hero')){
    let h=sim.g.heroes.find(h=>h.id===+ui.tool.at(-1));h.tx=i;h.ty=j;ui.tool='';play('select')
  }else {
    if(tab>=0){tab=-1;hud();return}
    const at=view.pick(x,y)
-   ui.selected=at?.m?null:at
+   const empty=at?.kind==='tile'&&!sim.g.roads[index(at.x,at.y)]
+   ui.selected=at?.m||empty&&!inspectLand?null:at
    play('select')
  }
  hud()
@@ -311,7 +338,7 @@ world.onpointerdown=e=>{
  world.setPointerCapture(e.pointerId)
  touches.set(e.pointerId,{x,y})
  if(touches.size>1){pinch=spread();pointer=null;return}
- pointer={x,y,sx:view.x,sy:view.y,drag:false,line:B[ui.tool]?.line&&e.button!==1}
+ pointer={x,y,at:performance.now(),sx:view.x,sy:view.y,drag:false,line:B[ui.tool]?.line&&e.button!==1}
 }
 world.onpointermove=e=>{
  let x=e.clientX,y=e.clientY
@@ -334,7 +361,7 @@ world.onpointermove=e=>{
 }
 world.onpointerup=e=>{
  touches.delete(e.pointerId)
- if(pointer&&!pointer.drag)place(e.clientX,e.clientY,false,e.shiftKey)
+ if(pointer&&!pointer.drag)place(e.clientX,e.clientY,false,e.shiftKey,performance.now()-pointer.at>430)
  pointer=null
 }
 world.onpointercancel=e=>{touches.delete(e.pointerId);pointer=null}
@@ -357,8 +384,8 @@ $('waves').onpointerenter=()=>{ui.threat=true}
 $('waves').onpointerleave=()=>{ui.threat=false}
 document.addEventListener('click',e=>{
  if(mapPress&&e.detail>0)return
- const cmd=e.target.closest('button')?.dataset.cmd
- if(cmd)act(cmd)
+ const target=e.target.closest('button')
+ if(target?.dataset.cmd)act(target.dataset.cmd,target.dataset.resource)
  else if(e.target===$('veil'))close()
 })
 document.onkeydown=e=>{
@@ -366,15 +393,15 @@ document.onkeydown=e=>{
  if(e.ctrlKey||e.metaKey||e.altKey)return
  unlock()
  if(e.key==='Escape'){if(page||tab>=0||ui.tool||ui.selected)close();else open('settings');return}
- if(page)return
+ if(modal(page))return
  const k=e.key.toLowerCase()
  if(k===' ')e.preventDefault()
  view.keys.add(k)
  if(e.repeat)return
  if(k===' ')act('pause')
  if(k==='h')act('home')
- if(k==='r')open('research')
- if(k==='m')open('rifts')
+ if(k==='r')act('research')
+ if(k==='m')act('rifts')
  if(k==='g')act('grid')
  if('qef'.includes(k))act('spell:'+'qef'.indexOf(k))
  if(/^[1-6]$/.test(k)){
@@ -391,7 +418,7 @@ document.addEventListener('visibilitychange',()=>{lastFrame=performance.now();if
 function frame(now){
  const dt=Math.max(0,Math.min(.28,(now-lastFrame)/1000))
  lastFrame=now
- if(!page&&!document.hidden){
+ if(!modal(page)&&!document.hidden){
   let k=view.keys,axis=(p,n)=>+k.has(p)-k.has(n)
   if(k.size)ui.hover=null
   view.pan(view.x+dt*10*axis('d','a')/view.z,view.y+dt*10*axis('s','w')/view.z)
@@ -412,6 +439,7 @@ function frame(now){
     }
   }
   view.draw(sim.g.time+carry,ui,carry/.05)
+  if(page&&!pressed&&now-lastPanel>750)updatePanel()
  }
  for(const e of sim.events.splice(0)){
    if(e.kind==='victory'||e.kind==='defeat'){save();open('end')}

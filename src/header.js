@@ -23,7 +23,11 @@ function resources(sim,button,html,glyph){
      id==='people'?'population':id==='mana'?'mana':'inventory',
      (id==='mana'?'<span class="vial">'+miniature(id)+glyph.lightning+'</span>':miniature(id))+
      '<output></output>',name,'res-'+id)).join(''))
-   for(const id of Object.keys(labels))counters.set(id,$('resources').querySelector('.res-'+id))
+   for(const id of Object.keys(labels)){
+     const counter=$('resources').querySelector('.res-'+id)
+     counter.dataset.resource=id
+     counters.set(id,counter)
+   }
  }
  for(const [id,node] of counters){
    const value=id==='people'?g.people+'/'+sim.beds:id==='mana'?Math.floor(g.mana):g.stock[id]

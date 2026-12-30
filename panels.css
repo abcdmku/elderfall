@@ -1,6 +1,10 @@
-/* Keep the section title, close button, and tabs reachable on long pages. */
+/* Only the game menu blocks play. Everything else shares the HUD edges. */
+#veil.docked {
+  display:block; pointer-events:none;
+  background:none; backdrop-filter:none;
+}
 #dialog:not(.narrow) {
-  --pd-gutter:clamp(14px,4vw,28px);
+  --pd-gutter:clamp(12px,4vw,18px);
   --pd-pine:#112320;
   --pd-type:#fff4dd;
   --pd-brass:#f0c47e;
@@ -8,19 +12,21 @@
   --pd-rule:#b9c5a82e;
   --pd-tint:#ced7b60e;
   --pd-rose:#ffb796;
-  width:min(780px,calc(100vw - 20px));
-  max-height:calc(100dvh - max(24px,7dvh));
+  position:absolute; pointer-events:auto; touch-action:pan-y;
+  left:var(--edge); bottom:calc(var(--tray) + 8px);
+  width:min(440px,44vw);
+  max-height:calc(100dvh - var(--height) - var(--tray) - 14px);
   padding:0;
   background:var(--pd-pine);
   border:1px solid #516457;
   border-radius:8px;
   overscroll-behavior:contain;
-  scroll-padding-top:130px;
+  scroll-padding-top:112px;
 }
 #dialog:not(.narrow) #dismiss {
   position:sticky;
-  top:10px; right:auto;
-  margin:0 10px -44px auto;
+  top:1px; right:auto;
+  margin:0 4px -44px auto;
   width:44px; height:44px;
   font:26px/1 var(--serif);
   color:var(--pd-type);
@@ -48,7 +54,7 @@
 .pd .pd-low,.pd .pd-button.pd-low {color:var(--pd-rose)}
 .pd .pd-head {
   position:sticky; top:0; z-index:2;
-  padding:16px var(--pd-gutter) 0;
+  padding:6px var(--pd-gutter) 0;
   margin:0 calc(-1 * var(--pd-gutter)) 6px;
   background:#192f2b;
   border-bottom:1px solid #74866f77;
@@ -113,7 +119,7 @@
 .pd-reward .pd-item {color:var(--pd-type)}
 .pd-bar {height:5px; background:#374f43; margin:10px 0 12px; overflow:hidden; border-radius:2px}
 .pd-bar i {display:block; height:100%; background:var(--pd-brass)}
-#mini {display:block; width:min(100%,max(240px,58dvh)); aspect-ratio:504/372; cursor:crosshair; touch-action:manipulation; border:1px solid #93825f; margin:10px auto 0}
+#mini {display:block; width:min(100%,max(174px,calc((100dvh - var(--height) - var(--tray) - 125px)*1.35))); aspect-ratio:504/372; cursor:crosshair; touch-action:manipulation; border:1px solid #93825f; margin:8px auto 0}
 .pd-regions {container-type:inline-size; min-width:0}
 .pd-line {display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:14px; align-items:center; padding:8px 0}
 .pd-line > span:nth-child(2) {color:var(--pd-note); font-size:15px}
@@ -163,8 +169,16 @@
 .pd-detail .pd-row {padding:8px 0}
 .pd-detail p {margin-bottom:0}
 
-@media(max-width:640px) {
-  #dialog:not(.narrow) {scroll-padding-top:162px}
+@media(max-width:760px) and (min-height:531px),(max-width:649px) {
+  #hud.reading :is(#rail,#spells,#build),#hud.reading:before {display:none}
+  #dialog:not(.narrow) {
+    inset:auto 0 0; width:100%;
+    max-height:min(45dvh,calc(100dvh - var(--height) - 80px));
+    border:none; border-top:1px solid #96a482; border-radius:0;
+    box-shadow:none;
+  }
+  #dialog.brief {height:var(--tray);max-height:var(--tray)}
+  #mini {width:min(100%,max(150px,calc((45dvh - 104px)*1.35)))}
 }
 @container (max-width:615px) {
   .pd .pd-header {margin-bottom:8px; gap:3px 14px}
@@ -185,8 +199,7 @@
   .pd .pd-hero+.pd-stats {grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px}
 }
 @container (max-width:445px) {
-  .pd .pd-head {padding-top:11px}
-  .pd .pd-header {display:grid; gap:2px}
+  .pd .pd-header {gap:2px 8px; margin-bottom:4px}
   .pd-header > span,.pd-section > span {font-size:14px}
   .pd .pd-cost,.pd .pd-reward {gap:3px 10px}
   .pd .pd-terms {flex-wrap:wrap}
@@ -206,6 +219,28 @@
   .pd-item {gap:5px}
   .pd-detail .pd-row {flex-wrap:wrap; gap:4px}
   .pd .pd-detail {padding:12px}
+}
+#dialog:not(.narrow) .pd-header h2 {font-size:21px}
+#dialog.brief .pd {padding-bottom:0}
+.brief .pd-head {margin-bottom:0; padding-top:4px}
+.brief .pd .pd-header {margin-bottom:3px}
+.brief .pd-header > span {display:flex; gap:14px}
+.brief h2 .goods {width:32px; height:32px}
+.brief .pd .pd-stats {grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:8px 0;border:none}
+.brief .pd-stats dt {font-size:13px}
+.brief .pd .pd-stats dd {font-size:17px}
+@media(min-width:761px),(min-width:650px) and (max-height:530px) {
+  body:has(#veil:not([hidden]) .brief) #build {display:none}
+  #dialog.brief {
+    inset:auto 0 0; margin:auto; width:var(--dock); height:var(--tray);
+    max-height:none; border:none; box-shadow:none; border-radius:0;
+    display:grid; align-content:center;
+  }
+  #dialog.brief #dismiss {position:absolute; inset:calc((var(--tray) - 76px)/2) 5px auto auto; height:38px; margin:0; background:none}
+  .brief .pd-head {background:none; padding-top:0}
+  .brief .pd .pd-header {margin:0}
+  .brief .pd .pd-stats {padding:3px 0}
+  .brief .pd .pd-stats dd {margin:0; line-height:1}
 }
 @container (max-width:320px) {
   .pd .pd-hero+.pd-stats dt {font-size:13px}

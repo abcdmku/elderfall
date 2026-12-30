@@ -8,6 +8,8 @@
  font:15px/1.23 'Source Sans 3',sans-serif;font-variant-numeric:tabular-nums
 }
 .ix{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.ix-body{display:contents}
+.ix .ix-preview{display:none}
 .ix header{
  display:grid;grid-template-columns:auto minmax(0,1fr) 36px;align-items:center;
  gap:10px;padding:12px 0 10px;border-bottom:1px solid var(--ix-line)
@@ -75,10 +77,10 @@
 .ix-stock output{min-width:42px;font-size:16px;font-weight:600;color:var(--ix-accent);text-align:center}
 @media(max-width:760px) and (min-height:531px),(max-width:649px){
  #inspect.panel{
-   inset:auto 0 0;width:100%;max-height:min(63dvh,calc(100dvh - var(--height) - 14px));
-   padding:0 clamp(14px,4.6vw,24px) max(10px,env(safe-area-inset-bottom));
-   border:none;border-top:1px solid #96a482;border-radius:12px 12px 0 0;
-   box-shadow:0 -5px 22px #07150f48
+   inset:auto 0 0;width:100%;max-height:min(52dvh,calc(100dvh - var(--height) - 14px));
+   padding:0 clamp(11px,3.8vw,22px) max(10px,env(safe-area-inset-bottom));
+   border:none;border-top:1px solid #96a482;border-radius:0;box-shadow:none;
+   scroll-padding-top:76px
  }
  .ix header{position:sticky;top:0;background:#112320;z-index:1}
  .ix .ix-stock button{min-height:39px}
@@ -105,8 +107,74 @@
  .ix-recipe .miniature{width:25px;height:25px}
 }
 @media(max-width:649px) and (max-height:610px){
- #inspect.panel{max-height:min(66dvh,calc(100dvh - var(--height) - 14px));padding-bottom:6px}
+ #inspect.panel{padding-bottom:6px}
  .ix{gap:4px}
  .ix header{padding:6px 0}
  .ix-stock{padding-top:4px}
+}
+.ix button.ix-details{display:flex;min-height:44px;color:var(--ix-accent);padding-inline:12px}
+.ix button.ix-close{width:44px;height:44px;margin:0 -5px 0 0;align-self:center}
+.ix-expanded header{grid-template-columns:auto minmax(0,1fr) auto 38px;gap:7px}
+.ix-expanded header>:is(.miniature,svg){width:40px;height:40px}
+.ix-expanded h3{font-size:19px}
+.ix-expanded button.ix-details{border:0;padding-inline:6px}
+
+/* At rest, use exactly the space vacated by the build and spell controls.
+   Details restores document order and lets the whole inspector scroll. */
+#inspect.panel:has(.ix-dock){
+  height:var(--tray);max-height:none;padding-block:0;overflow:hidden;
+  scroll-padding-top:0
+}
+.ix-dock{height:100%;grid-template-rows:50% minmax(0,1fr);gap:0}
+.ix-dock header{border:0;gap:9px;padding:5px 0 0;grid-template-columns:auto minmax(0,1fr) 39px}
+.ix-dock header>:is(.miniature,svg){width:var(--model);height:var(--model)}
+.ix-dock h3{font-size:clamp(19px,5.6vw,22px);margin-bottom:3px}
+.ix-dock h3,.ix-dock .ix-status{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ix-dock .ix-status{display:block}
+.ix-dock .ix-level{margin-right:9px}
+.ix-dock .ix-body{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:100%;
+  gap:9px;
+  padding-bottom:clamp(6px,env(safe-area-inset-bottom),10px)
+}
+.ix-dock .ix-body>:not(.ix-main,.ix-details,.ix-next,.ix-group:has(.ix-main)),
+.ix-dock :is(.ix-next,.ix-group)>:not(.ix-main){display:none}
+.ix-dock .ix-next,.ix-dock .ix-group:has(.ix-main){display:contents}
+.ix-dock .ix-body button.ix-details{grid-area:1/2;align-self:center}
+.ix-dock .ix-body .ix-main{grid-area:1/1;align-self:center}
+.ix-dock button.ix-main{min-height:44px;background:#e9bf7e;color:#142420;border:none;font-weight:700}
+.ix-dock button.ix-main:disabled{background:#263731;color:#e6d5b8}
+.ix-dock button.ix-main.ix-danger{background:#263731;color:#f4b29c}
+.ix-dock button.ix-main .ix-preview{display:block;flex:none}
+.ix-dock button.ix-upgrade{flex-wrap:nowrap;text-align:left;min-height:46px;padding:4px 10px}
+.ix-dock .ix-main small{font-weight:500;font-size:13px;margin-top:2px}
+.ix-dock .ix-price{flex-shrink:0;gap:5px}
+.ix-dock .ix-delivery{font-size:14px;gap:8px}
+.ix-dock .ix-vitals{flex-wrap:wrap}
+@media(min-width:761px),(min-width:650px) and (max-height:530px){
+ #hud:has(#inspect:not([hidden]) .ix-dock) #build{display:none}
+ #inspect.panel:has(.ix-dock){
+   inset:auto 0 0;margin:auto;width:var(--dock);border:0;box-shadow:none;border-radius:0;
+   background:#112120
+ }
+ .ix-dock{grid-template-columns:minmax(0,1fr) minmax(290px,1fr);grid-template-rows:100%;gap:12px}
+ .ix-dock header{padding:0;grid-template-columns:auto minmax(0,1fr)}
+ .ix-dock header>:is(.miniature,svg){width:clamp(48px,var(--model),68px);height:clamp(48px,var(--model),68px)}
+ .ix-dock .ix-body{padding:0 44px 0 0}
+ .ix-dock button.ix-close{position:absolute;right:10px;top:50%;transform:translateY(-50%)}
+ .ix-dock .ix-status{white-space:normal}
+ .ix-dock button.ix-upgrade{padding-inline:7px;font-size:14px}
+ .ix-dock .ix-price{gap:3px}
+ .ix-dock .ix-price .miniature{width:19px;height:19px}
+}
+@media(min-width:761px) and (max-width:1149px),(min-width:650px) and (max-height:530px) and (max-width:1149px){
+ #inspect.panel:has(.ix-dock){width:100%;padding-inline:var(--edge)}
+ #hud:has(#inspect:not([hidden]) .ix-dock) :is(#rail,#spells){display:none}
+}
+@media(max-width:385px){
+ .ix-dock button.ix-details{padding-inline:8px}
+ .ix-dock .ix-price .miniature{width:18px;height:18px}
+ .ix-dock .ix-price{gap:3px}
+ .ix-dock button.ix-upgrade{padding-inline:6px;gap:3px;font-size:14px}
+ .ix-dock .ix-upgrade small{font-size:12px}
 }

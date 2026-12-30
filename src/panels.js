@@ -55,7 +55,7 @@ function research(sim,st) {
   const {g}=sim, studies=Object.values(tech), current=tech[g.study?.id]
   const menu=navigation(branches.map((label,i)=>tab('branch:'+i,heading(label),st.branch===i)))
   const status=current
-    ? `${heading(current.name)} · ${Math.ceil(g.study.left/sim.science)}s left · Paused`
+    ? `${heading(current.name)} · ${Math.ceil(g.study.left/sim.science)}s left`
     : `${Object.keys(g.tech).length} of ${studies.length} learned · ${Math.round(sim.science*100)}% speed`
   const list=studies.filter(t=>t.branch===st.branch).map(t=>{
     const done=g.tech[t.id], underway=current===t, region=t.branch===5?Number(t.id.slice(3)):null
@@ -140,10 +140,14 @@ function inventory(sim,st) {
   }).join('')
 }
 
+function citizens(sim){
+  return stats([['Housing',sim.g.people+' / '+sim.beds],['Happiness',sim.g.happy+'%'],['Jobs',sim.required],['Available',sim.free]])
+}
+
 function population(sim){
   const {g}=sim
   const growth=sim.beds<=g.people?'No vacant beds':g.stock.food<=2*g.people?'Requires '+goods('food',(2*g.people+1)+' Food'):Math.ceil(18-g.growth)+'s'
-  return stats([['Housing',g.people+' / '+sim.beds],['Happiness',g.happy+'%'],['Jobs',sim.required],['Available',sim.free]])+
+  return citizens(sim)+
     `<div class="pd-columns"><div>${section('Workforce')}${jobs.map((job,i)=>row(job,sim.roles[i])).join('')}</div><div>
     ${section('Growth')}${row('Next arrival',growth)}
     ${row(material('food'),'−'+fixed(g.people*60/42)+' / min')}
@@ -154,8 +158,12 @@ function population(sim){
     </div></div>`
 }
 
+function power(sim){
+  return stats([['Generated',fixed(sim.supply)],['Demand',fixed(sim.demand)],['Unpowered',sim.outage],['Spell mana',Math.floor(sim.g.mana)+' / 100']])
+}
+
 function mana(sim){
-  const {g}=sim, without=sim.live.filter(b=>!b.ok)
+  const without=sim.live.filter(b=>!b.ok)
   const failures=without.map(b=>row(building(b.id)+' · '+(b.relay?'Supply deficit':'Disconnected'),btn('site:'+b.num,'Locate','pd-link'),'pd-low'))
   const grids=[...sim.networks.values()].map((n,i)=>{
     const charge=n.bats.reduce((a,b)=>a+b.charge,0)
@@ -165,7 +173,7 @@ function mana(sim){
       <small>${n.users.length} connected${reserve}${storm}</small>`,
       n.users.length?find(n.users[0]):'',n.in<n.out?'pd-low':'')
   })
-  return stats([['Generated',fixed(sim.supply)],['Demand',fixed(sim.demand)],['Unpowered',sim.outage],['Spell mana',Math.floor(g.mana)+' / 100']])+
+  return power(sim)+
     (without.length?section('Outages','Conduit reach · '+B.wire.link+' tiles')+failures.join(''):'')+
     section('Local Grids')+grids.join('')
 }
@@ -236,8 +244,7 @@ function objectives(sim){
 
 function portals(sim){
   const {g}=sim
-  const summary=section('World map',sim.count+' / '+g.rifts.length+' purified')+
-    '<canvas id="mini" aria-label="World map. Select a location to move there."></canvas>'
+  const summary='<canvas id="mini" aria-label="World map. Select a location to move there."></canvas>'
   const endgame=sim.count===g.rifts.length
   const requirement=endgame
     ?row(g.won?'The continent is free':g.stock.worldseed?'Restore the continent':material('worldseed','World Seed required'),find(sim.hub,'Nexus'))
@@ -259,8 +266,22 @@ function history(sim){
     (g.log.map(entry=>`<div class="pd-log"><time>${clock(entry.t)}</time><span>${esc(entry.text)}</span></div>`).join('')||'<p>No events recorded.</p>')
 }
 
+function counter(sim,k){
+  const details=btn('more','Details','pd-link')
+  if(k==='people')return title('Citizens',details)+citizens(sim)
+  if(k==='mana'){
+    const outage=sim.live.find(b=>!b.ok)
+    const locate=outage?btn('site:'+outage.num,'Locate','pd-link pd-low'):''
+    return title('Mana Grid',locate+details)+power(sim)
+  }
+  const pickup=sim.live.reduce((n,b)=>n+(b.out[k]||0),0)
+  const moving=sim.g.workers.reduce((n,w)=>n+(w.cargo?.[k]||0),0)
+  return title(goods(k),btn('more','All stock','pd-link'))+
+    stats([['Stored',sim.g.stock[k]],['Capacity',sim.storage],['For pickup',pickup],['In transit',moving]])
+}
+
 const journal = { quests:objectives, rifts:portals, history }
-export function panel(page,ctx){
+export function panel(page,ctx,resource){
   const {sim}=ctx, st=state(sim)
   const selection=ctx.selected
   if(selection!==st.selection){
@@ -270,12 +291,14 @@ export function panel(page,ctx){
   }
   st.page=page
   let content=''
-  if(page==='inventory') content=title('Storage',sim.storage+' per material')+inventory(sim,st)
+  if(resource)content=counter(sim,resource)
+  else if(page==='inventory') content=title('Storage',sim.storage+' per material')+inventory(sim,st)
   else if(page==='population') content=title('Citizens')+population(sim)
   else if(page==='mana') content=title('Mana Grid')+mana(sim)
   else if(page==='freight') content=title('Deliveries')+freight(sim)
   else if(Object.hasOwn(journal,page)){
-    content=title('Campaign',sim.g.waves+(sim.g.waves===1?' wave':' waves')+' repelled',tabs(questTabs,page))+journal[page](sim)
+    const status=page==='rifts'?sim.count+' / '+sim.g.rifts.length+' purified':sim.g.waves+(sim.g.waves===1?' wave':' waves')+' repelled'
+    content=title('Campaign',status,tabs(questTabs,page))+journal[page](sim)
   } else if(page==='research') content=research(sim,st)
   else if(page==='heroes') content=company(sim,st)
   else return ''
@@ -299,6 +322,9 @@ export function action(cmd,ctx){
   const id=Number(arg), h=g.heroes.find(v=>v.id===id)
   if((g.lost||g.won)&&['study','recruit','skill','gear'].includes(verb))return
   switch(verb){
+    case 'more':
+      ctx.open(st.page)
+      return
     case 'locateHero':
       if(h){
         ctx.close()
