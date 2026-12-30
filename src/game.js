@@ -2,6 +2,7 @@ import {B,names,tech,biomes,heroes,spells,weather,foes} from './catalog.js'
 import {W,R,index,inside,dist,generate,clamp,hash} from './world.js'
 import {lanes,access,speedAt,threshold,legacyDelivery,homeward,obstructed,upgradeSeconds} from './freight.js'
 import {attackField,preview} from './approach.js'
+import {advanceHero} from './hero-route.js'
 
 export const blank=()=>Object.fromEntries(Object.keys(names).map(k=>[k,0]))
 export const contains=(stock,cost)=>Object.entries(cost).every(([k,n])=>stock[k]>=n)
@@ -688,10 +689,16 @@ export class Game{
    }
    if(!queue.length)return
    const dmg=stats.damage*(isHero?1+(source.level-1)*.14+source.path[0]*.22+source.gear*.38:source.level*(stats.id==='arrow'&&g.tech.runes?1.6:1)*(1+.04*this.roles[6]))
-   let origin=source,delay=0
+   // The release frame is shared by the animated pose and the projectile.
+   const release=isHero?[.23,.20,.26][source.id]:0
+   if(isHero){
+     const target=queue[0].m
+     source.swing={time:g.time,release,yaw:Math.atan2(target.x-source.x,target.y-source.y)}
+   }
+   let origin=source,delay=isHero?release+dt:0
    for(let {m} of queue){
      g.shots.push({x:origin.x,y:origin.y,tx:m.x,ty:m.y,num:m.num,dmg,hero:isHero?source.id:undefined,
-       slow,blast:stats.blast,kind:stats.id||'hero',magic:isHero||!!stats.power,delay})
+       slow,blast:stats.blast,kind:stats.id||'hero',magic:isHero?source.id===0:!!stats.power,delay})
      this.reserveDamage(m,stats.id,dmg)
      if(stats.chain&&!isHero){
        delay+=Math.max(.04,dist(origin,m)/26)
@@ -885,20 +892,29 @@ export class Game{
    if(aim){
      if(m.cd<=0){
        m.cd=1.12
+       const release=[.18,.26,.23,.35,.19,.17,.39][m.kind]
+       m.swing={time:g.time,release,yaw:Math.atan2(aim.x-m.x,aim.y-m.y)}
        if(ranged){
          g.shots.push({x:m.x,y:m.y,tx:aim.x,ty:aim.y,num:aim.num,dmg:m.damage,
-           kind:m.kind===1?'hunter':'shaman',enemy:true,magic:m.kind===2})
-       }else{
+           kind:m.kind===1?'hunter':'shaman',enemy:true,magic:m.kind===2,delay:release})
+       }else m.contact=aim.num
+     }
+     if(m.contact!=null&&g.time>=m.swing.time+m.swing.release){
+       if(m.contact===aim.num){
          this.hitBuilding(aim,m.damage)
          if(m.boss){
            if(this.fx.length<160)this.fx.push({x:m.x,y:m.y,k:'burst',ttl:.24})
            for(const b of structures)if(b!==aim&&dist(m,b)<1.8)this.hitBuilding(b,m.damage*.35)
          }
        }
+       m.contact=null
      }
    }else if(!(m.root>0)){
+     m.contact=null
      const slowed=m.slow>0||this.slows.get(k)?.some(b=>b.hp>0&&b.ok&&dist(b,m)<B[b.id].aura)
+     const x=m.x,y=m.y
      this.march(m,dt,slowed)
+     m.walked=(m.walked||0)+Math.hypot(m.x-x,m.y-y)
      if(m.b===1)m.hp=Math.min(m.max,m.hp+dt*1.6)
    }
    return true
@@ -964,9 +980,10 @@ export class Game{
    this.produce(dt)
    if(Math.floor(old*4)!==Math.floor(g.time*4))this.dispatch()
    this.freight(dt)
-   for(let h of g.heroes){
-     let dx=h.tx-h.x,dy=h.ty-h.y,l=Math.hypot(dx,dy)
-     if(l>.03){h.x+=dx*Math.min(1,dt*2.7/l);h.y+=dy*Math.min(1,dt*2.7/l);this.explore(h.x,h.y,6)}
+   for(const h of g.heroes)if(h.x!==h.tx||h.y!==h.ty){
+     const x=h.x,y=h.y
+     advanceHero(this,h,dt)
+     h.walked=(h.walked||0)+Math.hypot(h.x-x,h.y-y)
    }
    g.spell=g.spell.map(t=>Math.max(0,t-dt));g.hunt=Math.max(0,g.hunt-dt)
    if(!g.active&&this.wavePortal&&(g.wait-=dt)<=0)this.wave()

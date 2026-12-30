@@ -1,10 +1,12 @@
-import {Game,spawnInfo,contains} from './game.js'
+import {Game,contains} from './game.js'
 import {clamp,inside} from './world.js'
-import {B,tabs,spells,heroes,names,weather,biomes,tech} from './catalog.js'
+import {B,tabs,spells,heroes,names,tech} from './catalog.js'
 import {View} from './view.js'
 import {buildCell} from './land.js'
-import {symbol} from './symbols.js'
-import {resourceArt} from './art/header.js'
+import {miniature,structureIcon} from './miniatures.js'
+import {drawHeader} from './header.js'
+import {spellArt} from './art/spells.js'
+import {warmMotion} from './art/motion.js'
 import {campaignStep,panel,action as panelAction} from './panels.js'
 import {inspect,action as inspectAction} from './inspect.js'
 import {unlock,mute,play} from './audio.js'
@@ -18,7 +20,7 @@ function html(id,str){
 }
 const timer=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
 const cost=o=>Object.entries(o||{}).map(([k,n])=>n+' '+names[k]).join(' · ')
-const label={wood:'Wood',stone:'Stone',ironore:'Iron Ore',food:'Food',mana:'Mana',people:'Citizens'}
+
 const modals=['realm','mana','inventory','population','freight','research','heroes','rifts','history','quests','settings','new','end']
 const prefix='elderfall:v1:'
 let storageOK=true
@@ -105,7 +107,7 @@ function select(id){
  const d=B[id]
  if(!d)return
  if(d.need&&!sim.g.tech[d.need]){panelAction('p:open:tech:'+d.need,ctx);return}
- tab=-1;ui.tool=ui.tool===id?'':id;ui.selected=null;play('select')
+ tab=d.tab;ui.tool=ui.tool===id?'':id;ui.selected=null;play('select')
 }
 function list(){return Object.values(B).filter(d=>d.tab===tab&&(!d.need||sim.g.tech[d.need]))}
 function chooseSpell(id){
@@ -123,7 +125,7 @@ function act(cmd){
  if(modals.includes(cmd)){open(cmd);return}
  switch(key){
    case 'close':close();return
-   case 'cancel':ui.tool='';ui.selected=null;break
+   case 'cancel':tab=-1;ui.tool='';ui.selected=null;break
    case 'mute':muted=!muted;mute(muted);if(!muted)unlock();write('muted',muted);open(page);break
    case 'grid':ui.grid=!ui.grid;close();break
    case 'save':if(save('slot'+i)){open(page);toast('Saved to slot '+i)}break
@@ -150,59 +152,46 @@ function act(cmd){
  hud()
 }
 
+
+const categories=['lumber','house','arrow','well','forge','cart']
+function price(items){
+ return Object.entries(items).map(([k,n])=>`<span class="price${sim.g.stock[k]<n?' error':''}">${miniature(k)}${n} ${names[k]}</span>`).join('')
+}
+function selection(d){
+ const detail=d.damage?[d.damage+' damage',d.range&&d.range+' range',d.delay&&d.delay+'s reload'].filter(Boolean).join(' · '):
+   d.line?'Drag to build':d.out?[d.node?'Near '+names[d.node]:d.river?'Riverbank':'','+'+d.qty+' '+(names[d.out]||'goods')+' / '+d.sec+'s'].filter(Boolean).join(' · '):d.desc
+ return `<div><b>${d.name}</b><small>${detail}</small><div class="prices">${price(d.cost)}</div></div>`
+}
 function drawToolbar(build){
-  html('tabs',tabs.map((n,i)=>button('tab:'+i,symbol(['gather','kingdom','defense','mana','industry','logistics'][i])+'<span>'+n+'</span>','',tab===i?'on':B[build]?.tab===i?'next':'')).join(''))
-  $('choices').hidden=tab===-1
-  if(tab<0)return
-  html('choices',list().map(d=>button('pick:'+d.id,
-    symbol(d.id)+'<span>'+d.name+'</span><small>'+Object.entries(d.cost).map(([key,n])=>'<span class="'+(sim.g.stock[key]<n?'error':'')+'">'+symbol(key)+n+'</span>').join('')+'</small>','',d.id===build?'option next':'option')).join(''))
+ const open=tab>=0,choices=$('choices')
+ const changed=choices.dataset.tab!==String(tab)
+ choices.dataset.tab=tab
+ choices.hidden=!open
+ html('tabs',tabs.map((n,i)=>button('tab:'+i,(open?'':structureIcon(categories[i]))+'<span>'+n+'</span>','',tab===i?'on':B[build]?.tab===i?'next':'')).join(''))
+ if(!open)return
+ html('choices',list().map(d=>button('pick:'+d.id,structureIcon(d.id)+'<span>'+d.name+'</span>','',
+   'option'+(ui.tool===d.id?' on':d.id===build?' next':'')+(contains(sim.g.stock,d.cost)?'':' short'))).join(''))
+ if(changed)choices.scrollLeft=0
+ if(ui.tool&&changed)choices.querySelector('.on')?.scrollIntoView({block:'nearest',inline:'nearest'})
 }
-const counters=new Map()
-function updateResources(g){
- if(!counters.size){
-   html('resources',Object.entries(label).map(([k,n])=>button(
-     k==='people'?'population':k==='mana'?'mana':'inventory',
-     resourceArt(k)+'<span><small>'+n+'</small><output></output></span>',n,'res-'+k)).join(''))
-   for(const k of Object.keys(label))counters.set(k,$('resources').querySelector('.res-'+k+' output'))
+$('choices').addEventListener('wheel',e=>{
+ if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){
+   e.preventDefault()
+   $('choices').scrollLeft+=e.deltaY
  }
- for(const [k,output] of counters){
-   const value=k==='people'?g.people+'/'+sim.beds:k==='mana'?Math.floor(g.mana):g.stock[k]
-   const sub=k==='people'?g.happy+'% happiness':k==='mana'?Math.round(sim.supply)+' supply / '+sim.demand+' draw':sim.storage+' capacity'
-   if(output.textContent!==String(value))output.textContent=value
-   const button=output.closest('button')
-   button.dataset.tip=label[k]+' · '+sub
-   button.setAttribute('aria-label',label[k]+' '+value)
- }
-}
+},{passive:false})
 function hud(){
  const g=sim.g
  if(pressed||!view)return
  if(ui.selected?.b&&!sim.byId.has(ui.selected.b.num))ui.selected=null
  $('inspect').hidden=!ui.selected
  if(ui.selected)html('inspect',inspect(ctx))
- const step=campaignStep(sim)
- $('objective').hidden=!!ui.selected||!!ui.tool
- if(!$('objective').hidden)html('objective',
-   button('quests','Reclaim Elderfall <span>'+sim.count+' / 8 portals</span>','Campaign','campaign')+
-   button('objective',step.text+'<span aria-hidden="true">›</span>','','step'))
- updateResources(g)
- html('clock',button('pause',glyph.pause,'Pause · Space',!speed?'on':'')+
-  [1,2,4].map(i=>button('speed:'+i,i+'×',i+'× speed',speed===i?'on':'')).join('')+button('settings',glyph.gear,'Game menu'))
+ const step=drawHeader(sim,ui,view,speed,button,html,glyph)
  html('rail',button('research','Research','Research · R',g.study?'studying':'')+button('heroes','Heroes')+button('realm','Realm','Kingdom overview'))
- const active=g.active,wave=g.wave+(active?0:1),waveName=active||sim.wavePortal?'Wave '+wave:'At peace'
- const subtitle=active?(g.monsters.length+g.spawn.length)+' foes':sim.wavePortal?timer(Math.ceil(g.wait)):''
- const p=sim.wavePortal
- const regionName=biomes[sim.region(view.x,view.y)][0]
- const weatherName=weather[g.weather]
- const source=active?g.rifts[g.spawn[0]?.b]:p
- const approach=source?biomes[source.b][0]:active?'Under attack':''
- html('waves',button('locate',glyph.sword+'<b>'+waveName+'<small>'+approach+'</small></b><span>'+subtitle+'</span>',active?'Locate attackers':p?spawnInfo(wave)+' · '+biomes[p.b][0]:'Portals',active||p&&g.wait<25?'threat urgent':'threat')+
-   (g.weather?'<span class="weather" data-tip="'+weatherName[2]+'">'+glyph[weatherName[1]]+weatherName[0]+'</span>':''))
- $('mini').title=regionName
- html('spells',spells.map(([n,k,m,,desc],i)=>button('spell:'+i,symbol(['fire','ice','heal'][i])+'<small>'+'QEF'[i]+'</small><strong>'+(g.spell[i]?Math.ceil(g.spell[i]):'')+'</strong>',n+' · '+m+' mana · '+desc,(ui.tool==='spell'+i?'chosen ':'')+(g.spell[i]||g.mana<m?'cool':''))).join(''))
+ html('spells',spells.map(([n,k,m,,desc],i)=>button('spell:'+i,spellArt[i]+'<small>'+'QEF'[i]+'</small><strong>'+(g.spell[i]?Math.ceil(g.spell[i]):'')+'</strong>',n+' · '+m+' mana · '+desc,(ui.tool==='spell'+i?'chosen ':'')+(g.spell[i]||g.mana<m?'cool':''))).join(''))
  drawToolbar(ui.tool?null:step.build)
  let msg='',tool=ui.tool,d=B[tool]
- if(d)msg='<b>'+d.name+'</b> &nbsp; '+(d.node?'Near '+names[d.node].toLowerCase():d.line?'Drag to build':cost(d.cost))
+ if(d)msg=selection(d)
  else if(tool.startsWith('spell'))msg=spells[+tool.at(-1)][0]+' · Choose a target'
  else if(tool.startsWith('hero'))msg=heroes[+tool.at(-1)].name+' · Choose a destination'
  else if(!speed)msg='Paused '+button('pause','Resume')
@@ -210,8 +199,9 @@ function hud(){
  else if(sim.outage)msg=button('mana',glyph.lightning+' '+sim.outage+' without power')
  else if(g.stock.food<=0)msg=button('population','Food shortage')
  else if(g.study)msg=button('research',tech[g.study.id].name+' · '+Math.ceil(g.study.left/sim.science)+'s')
- $('hint').hidden=!msg||tab!==-1
- if(msg)html('hint',msg+(tool?button('cancel',glyph.x,'Cancel'):''))
+ $('hint').classList.toggle('placing',!!d)
+ $('hint').hidden=!msg||tab!==-1&&!d
+ if(msg)html('hint',msg+(tool?button('cancel','×','Cancel'):''))
  $('world').style.cursor=ui.tool?'crosshair':ui.hover&&ui.hover.kind!=='tile'?'pointer':'grab'
 }
 function tooltip(e){
@@ -220,7 +210,7 @@ function tooltip(e){
  let text=target.dataset.tip||'',k=target.dataset.cmd||''
  if(k.startsWith('pick:')){
    const d=B[k.slice(5)]
-   text=`<b>${d.name}</b><br>${d.desc}${d.node?'<br>Near '+names[d.node]:''}${d.out?'<br>'+(d.input?cost(d.input)+' → ':'')+d.qty+' '+(names[d.out]||'regional resources')+' / '+d.sec+'s':''}${d.damage?'<br>'+d.damage+' damage · '+d.range+' range':''}${d.power?'<br>'+d.power+' mana draw':''}${d.source?'<br>+'+d.source+' mana supply':''}<br><strong class="${contains(sim.g.stock,d.cost)?'':'error'}">${cost(d.cost)}</strong>${d.need&&!sim.g.tech[d.need]?'<br>Research '+tech[d.need].name+' to unlock.':''}`
+   text=`<b>${d.name}</b><br>${d.desc}${d.node?'<br>Near '+names[d.node]:''}${d.out?'<br>'+(d.input?cost(d.input)+' → ':'')+d.qty+' '+(names[d.out]||'regional resources')+' / '+d.sec+'s':''}${d.damage?'<br>'+d.damage+' damage · '+d.range+' range':''}${d.power?'<br>'+d.power+' mana draw':''}${d.source?'<br>+'+d.source+' mana supply':''}<br><strong class="${contains(sim.g.stock,d.cost)?'':'error'}">${price(d.cost)}</strong>${d.need&&!sim.g.tech[d.need]?'<br>Research '+tech[d.need].name+' to unlock.':''}`
  }
  const el=$('tooltip')
  el.hidden=!text
@@ -239,7 +229,7 @@ function place(x,y,drag=false,repeat=false,touch=false){
    let err=sim.place(ui.tool,i,j)
    if(err){if(!drag){if(touch||!ui.cursor)toast(err,'attack');play('error')}return}
    play('place')
-   if(!B[ui.tool].line&&!repeat)ui.tool=''
+   if(!B[ui.tool].line&&!repeat){ui.tool='';tab=-1}
  }else if(ui.tool.startsWith('spell')){
    const id=+ui.tool.at(-1)
    if(sim.cast(id,a,b)){play(['fire','ice','heal'][id]);ui.tool=''}else toast('Target explored land with enough mana.')
@@ -331,7 +321,10 @@ document.onkeydown=e=>{
  if(k==='r')open('research')
  if(k==='g')act('grid')
  if('qef'.includes(k))act('spell:'+'qef'.indexOf(k))
- if(/^[1-6]$/.test(k))select(list()[Number(k)-1]?.id)
+ if(/^[1-6]$/.test(k)){
+   if(tab<0)act('tab:'+(Number(k)-1))
+   else select(list()[Number(k)-1]?.id)
+ }
  hud()
 }
 document.onkeyup=e=>view.keys.delete(e.key.toLowerCase())
@@ -357,7 +350,7 @@ function frame(now){
       if(f.ttl<=0||played.has(f))break
       played.add(f)
       if(f.k==='delivery'){
-        counters.get(f.id)?.closest('button').animate([{backgroundColor:'#fed7914a'},{backgroundColor:'transparent'}],850)
+        $('resources').querySelector('.res-'+f.id)?.animate([{backgroundColor:'#fed7914a'},{backgroundColor:'transparent'}],850)
       }else if(f.k==='upgrade'||f.k==='build')play(f.k)
       else if(f.k==='hit'||f.k==='burst'||f.k==='hurt')play('hit')
     }
@@ -376,10 +369,11 @@ function frame(now){
 const played=new WeakSet()
 async function start(){
  view=new View($('world'),$('mini'),sim)
- html('dismiss',glyph.x)
- html('zoom',button('zoom:1',glyph.plus,'Zoom in')+button('zoom:-1',glyph.minus,'Zoom out'))
+ html('dismiss','×')
+ html('zoom',button('zoom:1','+','Zoom in')+button('zoom:-1','−','Zoom out'))
  hud();view.draw(sim.g.time,ui);started=true
  world.dataset.ready='true'
+ warmMotion()
  lastFrame=performance.now()
  requestAnimationFrame(frame)
 }

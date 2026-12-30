@@ -5,6 +5,7 @@ import {B} from '../src/catalog.js'
 import {buildingModel} from '../src/valley.js'
 import {woodland} from '../src/art/woods.js'
 import {company} from '../src/art/company.js'
+import {clip,frames,frameBuffer} from '../src/art/motion.js'
 import {rift} from '../src/art/rift.js'
 
 function verify(model,label,limit,draws=1){
@@ -73,7 +74,32 @@ test('distant woodland keeps all variants and costs under half the triangles',()
   assert.ok(far<near/2)
 })
 
-test('each unit animation pose fits in a single instanced draw',()=>{
-  const ids=['villager','builder','sack','ore','golem','sky',...Array.from({length:12},(_,i)=>'u'+i)]
-  for(const id of ids)for(let j=0;j<8;j++)verify(company(id,j*Math.PI/4),id,650)
+
+test('each animation keeps a fixed vertex count, finite positions and one instanced draw',()=>{
+  const limit={villager:1200,builder:1200,sack:1200,ore:1200,u0:1200,golem:1200,sky:500,u11:500,
+    u1:2100,u2:2100,u3:2100,u4:900,u5:1250,u6:1250,u7:1450,u8:1200,u9:1200,u10:2100}
+  for(const [id,budget] of Object.entries(limit)){
+    const actions=id==='golem'?['walk','idle']:/^u([1-9]|10)$/.test(id)?['walk','idle','attack']:['walk']
+    for(const action of actions){
+      const name=id+' '+action
+      const asset=clip(id,action)
+      const triangles=verify(asset,name,budget)
+      assert.equal(asset,clip(id,action),name+' should reuse its baked motion')
+      const data=asset.children[0].userData.atlas.image.data
+      assert.ok(data.every(v=>(v&0x7c00)!==0x7c00),name+' half-float overflow')
+      for(let j=1;j<frames;j++){
+        const model=company(id,j*2*Math.PI/frames,action)
+        assert.equal(verify(model,name,budget),triangles,name+' frame '+j)
+      }
+    }
+  }
+})
+
+test('growing a crowd preserves the previous animation offsets',()=>{
+  const mesh=clip('u4').children[0]
+  frameBuffer(mesh.geometry,8)
+  mesh.geometry.attributes.frame.setX(3,4.5)
+  frameBuffer(mesh.geometry,16)
+  assert.equal(mesh.geometry.attributes.frame.count,16)
+  assert.equal(mesh.geometry.attributes.frame.getX(3),4.5)
 })

@@ -1,0 +1,217 @@
+/* The three groups leave the rest of the world clickable. */
+:root{--height:82px;--edge:clamp(12px,1.9vw,32px);--banner:38px}
+#hud #top{
+  inset:0 0 auto;
+  height:var(--height);
+  pointer-events:none;
+  background:radial-gradient(ellipse 390px 109px at 0 0,#0d191af5,transparent),
+    radial-gradient(ellipse 340px 103px at 100% 0,#1a1214ed,transparent),
+    linear-gradient(#0a171ad4,#0d191bb5 28px,transparent 69px);
+}
+#top button{pointer-events:auto}
+#top,#objective,#waves{color:#fff9e8;font-variant-numeric:tabular-nums}
+#top button,#objective button,#waves>*{
+  text-shadow:0 1px 2px #091311,0 2px 6px #051612;
+}
+#top button:hover,#objective button:hover,#waves button:hover{
+  color:#ffdb90;
+  background:none;
+  filter:brightness(1.13)
+}
+#crest{
+  position:absolute;left:calc(var(--edge) - 3px);top:0;
+  width:calc(var(--banner) + 6px);
+}
+#crest svg{display:block;margin:auto;width:var(--banner);height:auto;filter:drop-shadow(1px 4px 2px #0e170f50)}
+#objective{
+  top:8px;left:calc(var(--edge) + var(--banner) + 12px);
+  max-width:calc(26vw - var(--banner) - var(--edge) - 8px)
+}
+#objective button{
+  display:block;text-align:left;white-space:nowrap;max-width:100%;
+  text-overflow:ellipsis;overflow:hidden
+}
+#objective i{font-style:normal}
+#objective .campaign b{display:block;font:18px/23px var(--serif);letter-spacing:.15px}
+#objective .campaign small{display:block;font:400 14px/17px 'Source Sans 3';color:#ecdcbc}
+#objective .step{color:#ffe2a1;font-weight:600;font-size:16px;line-height:28px}
+#objective .step i{margin-left:8px;font-size:19px;line-height:1;vertical-align:-1px}
+#resources{
+  position:absolute;left:50%;top:6px;transform:translateX(-50%);
+  display:flex;align-items:center;justify-content:center;gap:clamp(6px,1.24vw,24px)
+}
+#resources button{
+  display:flex;align-items:center;gap:6px;padding:0 3px;
+  height:46px;font:600 20px/1 'Source Sans 3';border-radius:4px
+}
+#resources .miniature{
+  display:block;flex:none;width:38px;height:38px;
+  filter:drop-shadow(0 2px 2px #0a1615b3);pointer-events:none
+}
+#resources .res-mana{position:relative;margin-left:9px}
+#resources .res-mana::before{
+  content:"";position:absolute;left:calc(-.62vw - 5px);height:21px;width:1px;background:#d7cfaf66
+}
+#rail:empty{display:none}
+#clock{
+  display:flex;align-items:center;position:absolute;top:49px;right:calc(var(--edge) - 6px);
+  color:#eae1cd
+}
+#clock button{
+  display:grid;place-items:center;position:relative;
+  height:34px;min-width:36px;font-weight:600
+}
+#clock button.on{color:#ffda8a}
+#clock button.on::after{
+  content:"";position:absolute;inset:auto 10px 2px;height:2px;
+  background:currentColor;box-shadow:0 1px 3px #10130f96
+}
+#clock svg{width:17px;height:17px;filter:drop-shadow(0 1px 2px #081311)}
+#clock button:last-child svg{width:20px;height:20px}
+#waves{
+  display:flex;align-items:center;gap:17px;right:var(--edge);top:6px
+}
+#waves .threat{
+  position:relative;display:flex;align-items:center;
+  height:43px;gap:15px
+}
+.threat svg{width:27px;height:26px;color:#ee9977;filter:drop-shadow(0 2px 2px #1b0e0cb0)}
+.threat b{font:18px/24px var(--serif);white-space:nowrap}
+.threat span{font:600 25px/1 'Source Sans 3';letter-spacing:.5px;white-space:nowrap}
+.threat span:empty{display:none}
+.threat span::before{
+  content:"";display:inline-block;height:15px;width:1px;
+  margin-right:15px;vertical-align:1px;background:#fbebbf70
+}
+.threat:has(svg)::after{
+  content:"";position:absolute;bottom:0;right:0;left:0;height:2px;
+  background:linear-gradient(90deg,#bc6042,#ed9671) left/var(--remaining,100%) 100% no-repeat,#ecd3a345;
+  box-shadow:0 2px 4px #060d0c5c;transition:background-size 1s linear
+}
+.threat.urgent span{color:#ffad8d}
+#waves .weather{
+  display:flex;align-items:center;gap:6px;color:#f3e5c8;
+  white-space:nowrap;font-size:15px
+}
+.weather b{font-weight:600}
+.weather svg{width:19px;height:19px;filter:drop-shadow(0 2px 2px #0a1615)}
+@media(min-width:761px){
+  #waves .weather{position:absolute;right:191px;top:49px}
+}
+@media(max-width:1260px){
+  #resources{gap:7px}
+  #resources button{font-size:18px;gap:4px}
+  #resources .miniature{height:34px;width:34px}
+  #resources .res-mana::before{left:-7px}
+  #waves{gap:10px}
+  #waves .threat{gap:11px}
+  #waves .threat span{font-size:22px}
+  .threat span::before{margin-right:11px}
+}
+@media(max-width:1080px){
+  #waves .threat.urgent svg{display:none}
+}
+@media(max-width:1040px){
+  :root{--edge:12px;--banner:32px}
+  #objective{left:53px}
+  #objective .campaign b{font-size:16px}
+  #objective .step{font-size:15px}
+  #resources{gap:3px}
+  #resources button{font-size:17px;gap:2px}
+  #resources .miniature{width:30px;height:30px}
+  #resources .res-mana{margin-left:3px}
+  #resources .res-mana::before{display:none}
+  #waves .threat{gap:9px}
+  #waves .threat b{font-size:16px}
+  #waves .threat span{font-size:21px}
+  .threat span::before{margin-right:9px}
+  #clock button{min-width:33px}
+  #waves .weather{right:175px}
+  #resources output.long{font-size:14px}
+}
+@media(max-width:900px){
+  #objective{max-width:calc(27vw - 52px)}
+  #objective .campaign b{font-size:15px}
+  #objective .step{font-size:14px}
+  #resources button{font-size:16px;padding:0 1px}
+  #resources .miniature{height:27px;width:27px}
+  #resources output.long{font-size:13px}
+  #waves .threat{gap:7px}
+  #waves .threat span{font-size:17px}
+  #waves .threat b{font-size:14px}
+  .threat span::before{margin-right:6px}
+  .threat svg{width:21px;height:21px}
+}
+@media(max-width:760px) and (min-height:531px),(max-width:649px){
+  :root{--height:102px;--edge:8px;--banner:28px}
+  #hud #top{background:#112120;border-bottom:1px solid #938663;height:var(--height)}
+  #objective{left:43px;top:4px;max-width:calc(50vw - 44px)}
+  #objective .campaign{display:flex;align-items:center;gap:8px;line-height:27px}
+  #objective .campaign small{font-size:13px}
+  #objective .campaign small i{display:none}
+  #objective .step{line-height:28px}
+  #resources{top:55px;gap:12px}
+  #resources button{height:43px;font-size:17px}
+  #resources .miniature{width:31px;height:31px}
+  #clock{top:9px;right:50%;transform:translateX(50%)}
+  #clock button{height:38px;min-width:35px}
+  #waves{top:7px;gap:5px}
+  #waves .weather{order:-1}
+  #waves .weather b{display:none}
+}
+@media(max-width:580px){
+  :root{--height:108px}
+  #clock{top:32px;right:4px;transform:none}
+  #clock button{min-width:32px;height:32px}
+  #clock button.on::after{bottom:3px}
+  #clock button:last-child svg{width:18px;height:18px}
+  #waves{top:0}
+  #waves .threat{height:32px}
+  #objective{max-width:calc(100vw - 213px);top:5px}
+  #objective .campaign{height:28px}
+  #objective .campaign b i{display:none}
+  #objective .step{line-height:31px}
+  #resources{top:64px;width:100%;gap:0;justify-content:space-evenly}
+  #resources button{height:42px;font-size:clamp(13px,3.9vw,17px);padding:0;gap:1px}
+  #resources .miniature{width:clamp(23px,6.9vw,31px);height:clamp(23px,6.9vw,31px)}
+  #resources .res-mana{margin-left:0}
+}
+@media(max-width:370px){
+  :root{--banner:23px;--edge:5px}
+  #objective{left:34px;max-width:calc(100vw - 185px)}
+  #objective .campaign b{font-size:14px}
+  #objective .step{font-size:13px}
+  #objective .step i{margin-left:4px}
+  #clock button{min-width:29px}
+  #waves .threat svg{width:17px}
+  #waves .threat:has(+.weather) svg{display:none}
+  #waves .threat.urgent{gap:5px}
+  #waves .threat.urgent span{font-size:15px}
+  #resources output.long{font-size:11px}
+}
+
+@media(pointer:coarse) and (min-width:761px), (max-height:530px){
+  #hud #top{background:#112120;border-bottom:1px solid #938663}
+  #hud:before{background:#112120}
+}
+@media(min-width:650px) and (max-height:530px){
+  :root{--height:66px;--edge:7px;--banner:24px}
+  #objective{left:36px;top:4px;max-width:calc(26vw - 34px)}
+  #objective .campaign{display:flex;gap:7px;align-items:center}
+  #objective .campaign i{display:none}
+  #objective .campaign small{font-size:12px}
+  #objective .step{font-size:13px;line-height:30px}
+  #objective .step i{margin-left:3px}
+  #resources{width:46vw;justify-content:space-around;top:10px;gap:1px}
+  #resources button{font-size:14px;gap:1px;padding:0}
+  #resources .miniature{height:clamp(20px,3.25vw,29px);width:clamp(20px,3.25vw,29px)}
+  #resources output.long{font-size:11px}
+  #waves{top:0}
+  #waves .threat{height:31px;gap:5px}
+  #clock{top:31px;right:4px}
+  #clock button{min-width:29px;height:32px}
+  #waves .weather{position:static;order:-1}
+  #waves .weather b{display:none}
+  #waves .threat:has(+.weather) svg{display:none}
+  #waves .threat.urgent span{font-size:15px}
+}

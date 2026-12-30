@@ -21,7 +21,7 @@ Use a current browser with **WebGL 2** and GPU acceleration enabled.
 | Inspect a tile or place a selected building | Click or tap |
 | Pan | Drag, use WASD or select a point on the minimap |
 | Zoom | Mouse wheel or pinch |
-| Choose from the open construction category | 1–6 |
+| Open a construction category, then choose a building within it | 1–6 |
 | Place repeatedly | Shift-click, or drag for roads and walls |
 | Center on the Nexus / research / mana grid | H / R / G |
 | Select Fireball / Frost Nova / Regrowth | Q / E / F, then choose a target |
@@ -65,6 +65,15 @@ The Node tests cover individual systems and a campaign through victory. The head
 - [Catalog](src/catalog.js) defines recipes, buildings, technologies, biomes, heroes and spells.
 - [Simulation](src/game.js) advances the kingdom, resolves battles and serializes campaign state independently of the browser.
 - [Valley](src/valley.js) renders the Three.js scene. [View](src/view.js) draws map overlays and [audio](src/audio.js) synthesizes effects with Web Audio.
+- [Character animation](src/art/motion.js) samples eight poses per action. Each instance blends adjacent poses on the GPU. Keep the vertex order consistent across poses and match each walk cycle to its stride in [company.js](src/art/company.js).
+
+The HUD uses transparent WebP atlases. After changing models or reordering the catalog, regenerate the affected atlases with Chromium installed and commit the updated images.
+
+```sh
+node tools/supplies.js
+node tools/building-icons.js
+node tools/portraits.js
+```
 
 To self-host, serve `index.html`, the root CSS files, `src/`, `assets/` and `vendor/` over HTTP with their relative paths intact. GitHub Pages can publish the repository root directly.
 

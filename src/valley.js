@@ -4,7 +4,8 @@ import {rift} from './art/rift.js'
 import {hamlet} from './art/hamlet.js'
 import {woodland} from './art/woods.js'
 import {workshop} from './art/workshop.js'
-import {company,WALK_STRIDE} from './art/company.js'
+import {WALK_STRIDE,stride as strides} from './art/company.js'
+import {clip,frameBuffer} from './art/motion.js'
 import {riverScene,bridge} from './art/river.js'
 import {Landscapes,elevation,walkingY} from './land.js'
 import {hash,index,inside,river,tile,W} from './world.js'
@@ -13,6 +14,10 @@ import {Surface} from './finish.js'
 import {GroundMarks} from './ground.js'
 import {upgradeSeconds} from './freight.js'
 
+// Cadences measured from Corealm's Mage, Warrior and Rogue idle loops
+// and the rime wolf, ghoul, golem, hellkite and mole animation library.
+const heroIdle=[1.667,1.333,1.333],foeIdle=[6.967,7.317,4.65,2.55,1.333,4.65,2.55]
+const heroRecover=[.43,.37,.25],foeRecover=[.28,.33,.42,.48,.32,.34,.6]
 const models=new Map()
 const homes=new Set(['house','farm','lumber','quarry','mine','store','herb','hunt','orchard','fish','camp','bake','mill'])
 const treeTypes=new Set(['fir','gold','oak','snag','rock','brush','stone','iron','shard','berries','relic'])
@@ -62,8 +67,6 @@ function prefab(id,v=0){
    if(id==='nexus')return keep()
    if(id==='rift')return rift()
    if(homes.has(id)||id==='cart'||id==='golem'||id==='sky')return hamlet(id,v+1)
-   if(id==='movingSky'||id==='movingGolem')return company(id==='movingSky'?'sky':'golem',v*Math.PI/4)
-   if(!B[id])return company(id,v*Math.PI/4)
    return workshop(id,v+1)
  })
 }
@@ -98,8 +101,9 @@ export function buildingScale(sim,id,x,y){
 class Instances {
  constructor(scene,dynamic=false){this.scene=scene;this.dynamic=dynamic;this.list=new Map()}
  reset(){for(const batch of this.list.values())batch.count=0}
- put(asset,x,y,z,angle=0,scale=1,tint=0xffffff,phase=0){
-   const group=prefab(asset,phase)
+ put(asset,x,y,z,angle=0,scale=1,tint=0xffffff,phase=0,action='walk'){
+   const animated=this.dynamic&&asset!=='shade'
+   const group=animated?clip(asset,action):prefab(asset,phase)
    transform.position.set(x,y,z)
    transform.rotation.set(0,angle,0)
    transform.scale.setScalar(scale)
@@ -110,6 +114,7 @@ class Instances {
      if(!mesh||mesh.count>=mesh.instanceMatrix.count){
        const prev=mesh
        const cap=prev?prev.count*2:8
+       if(animated)frameBuffer(o.geometry,cap)
        mesh=new T.InstancedMesh(o.geometry,o.material,cap)
        mesh.frustumCulled=false
        mesh.count=0;mesh.castShadow=asset!=='grass'&&asset!=='brush';mesh.receiveShadow=true
@@ -124,6 +129,7 @@ class Instances {
          this.scene.remove(prev);prev.dispose()
        }
      }
+     if(animated)mesh.geometry.attributes.frame.setX(mesh.count,phase)
      mesh.setMatrixAt(mesh.count,this.mtx.multiplyMatrices(transform.matrix,o.matrixWorld))
      mesh.setColorAt(mesh.count++,tone.setHex(tint))
    })
@@ -135,6 +141,10 @@ class Instances {
      if(!mesh.visible)continue
      mesh.instanceMatrix.needsUpdate=true
      mesh.instanceColor.needsUpdate=true
+     const frame=mesh.geometry.attributes.frame
+     if(frame){
+       frame.clearUpdateRanges();frame.addUpdateRange(0,mesh.count);frame.needsUpdate=true
+     }
    }
  }
 }
@@ -345,14 +355,14 @@ export class Valley{
    this.water.userData.update(time)
    for(const [b,d] of this.rotors)if(!b.off)d.rotation.z=.69-time*.71
    this.moving.reset()
-   const put=(id,x,z,rot,k=1,phase=0,lift=0,tint=0xffffff)=>{
+   const put=(id,x,z,rot,k=1,phase=0,lift=0,tint=0xffffff,action='walk')=>{
      if(Math.abs(x-view.x)>rx||Math.abs(z-view.y)>rz)return
      const y=walkingY(x,z,seed)
      if(!farUnits)this.moving.put('shade',x+.067,y+.026+(lift<.5?lift:0),z-.026,-.39,k*(id==='u10'?2.8:id==='u7'||id==='u11'?1.75:1))
-     this.moving.put(id,x,y+lift,z,rot,k,tint,phase)
+     this.moving.put(id,x,y+lift,z,rot,k,tint,phase,action)
    }
    const farUnits=view.size<43
-   const frame=(n,speed=1)=>farUnits?0:Math.floor(time*11*speed+n)%8
+
    for(const w of g.workers){
      const at=view.position(w),next=w.path[Math.min(w.step,w.path.length-1)]||at
      const prev=w.path[Math.max(0,Math.min(w.step-1,w.path.length-2))]||at
@@ -368,24 +378,45 @@ export class Valley{
      const lift=(prev.h||0)*(1-t)+(next.h||0)*t
      const cargo=w.cargo||{}
      const load=w.labor>0?'builder':cargo.wood?'u0':cargo.stone||cargo.ironore?'ore':Object.values(cargo).some(Boolean)?'sack':'villager'
-     const id=w.mode==='walk'?load:w.mode==='cart'?'u11':w.mode==='sky'?'movingSky':'movingGolem'
-     const phase=farUnits?2:id==='builder'?Math.floor((upgradeSeconds-w.labor)*16)%8:idle?2:Math.floor((at.walked||0)*8/WALK_STRIDE)%8
+     const id=w.mode==='walk'?load:w.mode==='cart'?'u11':w.mode
+     const stride=strides[id]??WALK_STRIDE
+     const phase=id==='builder'?((upgradeSeconds-w.labor)*16)%8:idle?2:((at.walked||0)*8/stride)%8
      // Passing space on a road narrows to the width of the gatehouse stair.
      const road=g.roads[index(Math.round(at.x),Math.round(at.y))]
      const lane=w.mode!=='walk'||idle?0:lift>0?.077:road?.15:.042
      pose.lane=pose.lane==null?lane:pose.lane+(lane-pose.lane)*turn
-     put(id,at.x+pose.lane*Math.cos(pose.yaw),at.y-pose.lane*Math.sin(pose.yaw),pose.yaw,1,phase,id==='movingSky'?1.55:lift)
+     put(id,at.x+pose.lane*Math.cos(pose.yaw),at.y-pose.lane*Math.sin(pose.yaw),pose.yaw,1,phase,id==='sky'?1.55:lift,0xffffff,id==='golem'&&idle?'idle':'walk')
    }
-   for(let h of g.heroes){
-     const at=view.position(h)
-     let dx=h.tx-at.x,dz=h.ty-at.y,motion=Math.hypot(dx,dz)>.03
-     put(heroes[h.id].art,at.x,at.y,motion?Math.atan2(dx,dz):.45,1,motion?frame(0):0)
+   const actor=(o,id,isHero)=>{
+     if(Math.abs(o.x-view.x)>rx||Math.abs(o.y-view.y)>rz)return
+     const at=view.position(o),dx=o.x-(at.fromX??o.x),dz=o.y-(at.fromY??o.y)
+     const moving=dx*dx+dz*dz>1e-7,flight=o.kind===4,frozen=o.freeze>0
+     const hit=o.swing,age=hit?time-hit.time:Infinity
+     const recovery=isHero?heroRecover[o.id]:foeRecover[o.kind]
+     const attacking=hit&&age<hit.release+recovery
+     const target=attacking?hit.yaw:moving?Math.atan2(dx,dz):isHero?.37:Math.atan2(-o.x,-o.y)
+     let pose=this.facing.get(o)
+     if(!pose){pose={t:time,yaw:target,phase:0,action:'idle'};this.facing.set(o,pose)}
+     if(!frozen){
+       const delta=target-pose.yaw
+       pose.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-(attacking?19:11)*Math.max(0,time-pose.t)))
+       if(attacking){
+         pose.action='attack'
+         pose.phase=age<hit.release?4*Math.max(0,age/hit.release):4+4*(age-hit.release)/recovery
+       }else if(moving||flight){
+         pose.action='walk'
+         pose.phase=flight?(time*8/1.033+o.num)%8:((at.walked||0)*8/strides[id])%8
+       }else{
+         pose.action='idle'
+         pose.phase=(time*8/(isHero?heroIdle[o.id]:foeIdle[o.kind])+(o.num||o.id)*2.71)%8
+       }
+     }
+     pose.t=time
+     const lift=flight?.68+Math.sin(pose.phase*.785)*.08:0
+     put(id,at.x,at.y,pose.yaw,1,pose.phase,lift,frozen?0x92dcff:0xffffff,pose.action)
    }
-   for(let m of g.monsters){
-     const at=view.position(m),dx=m.x-at.fromX,dz=m.y-at.fromY
-     let a=dx*dx+dz*dz>1e-7?Math.atan2(dx,dz):Math.atan2(-m.x,-m.y)
-     put('u'+(m.kind+4),at.x,at.y,a,1,m.freeze>0?0:frame(m.num,m.slow>0?.6:1),m.kind===4?.66+Math.sin(time*4)*.1:0,m.freeze>0?0x83dbff:0xffffff)
-   }
+   for(const h of g.heroes)actor(h,heroes[h.id].art,true)
+   for(const m of g.monsters)actor(m,'u'+(m.kind+4),false)
    this.moving.apply()
    this.preview(ui,cursor)
    this.marks.draw(view,time,ui,point,cursor)

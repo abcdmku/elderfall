@@ -1,7 +1,7 @@
 import { B, names, materials, tech, branches, biomes, heroes, jobs, weather } from './catalog.js'
 import { contains, transfer, quests } from './game.js'
 import { index } from './world.js'
-import { symbol } from './symbols.js'
+import { miniature, structureIcon, portrait } from './miniatures.js'
 
 const realmTabs = { realm:'Overview', inventory:'Storage', population:'Citizens', mana:'Mana Grid', freight:'Hauling' }
 const questTabs = { quests:'Milestones', rifts:'Portals', history:'Chronicle' }
@@ -22,24 +22,26 @@ const heading = s => s.replace(/\b[a-z]/g, c=>c.toUpperCase())
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const clock = n => Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')
 const fixed = n => Number(n.toFixed(1))
-const icon = id => `<span aria-hidden="true" class="pd-icon">${symbol(id)}</span>`
+const item = (image,label) => `<span class="pd-item">${image}<span>${label}</span></span>`
+const goods = (k,label=names[k]) => item(miniature(k),label)
+const building = id => item(structureIcon(id),B[id].name)
 const btn = (cmd,label,cls='',disabled=false) => `<button type="button" class="pd-button ${cls}" data-cmd="p:${cmd}" ${disabled?'disabled':''}>${label}</button>`
 const link = (page,label) => btn('open:'+page,label,'pd-link')
 const find = (o,label='Locate') => btn('find:'+o.x+':'+o.y,label,'pd-link')
-const material = (k,label=names[k]) => btn('material:'+k,label,'pd-link')
+const material = (k,label,cls='pd-link') => btn('material:'+k,goods(k,label),cls)
 const tab = (cmd,label,active) => `<button type="button" class="pd-tab" data-cmd="p:${cmd}" aria-pressed="${active}">${label}</button>`
 const navigation = tabs => `<nav class="pd-tabs">${tabs.join('')}</nav>`
 const tabs = (items,page) => navigation(Object.entries(items).map(([id,label])=>tab('open:'+id,label,id===page)))
-const title = (id,name,summary='') => `<header class="pd-header"><h2>${icon(id)}${name}</h2><span>${summary}</span></header>`
+const title = (name,summary) => `<header class="pd-header"><h2>${name}</h2><span>${summary}</span></header>`
 const section = (label,meta='') => `<div class="pd-section"><h3>${label}</h3><span>${meta}</span></div>`
 const row = (label,value,cls='') => `<div class="pd-row ${cls}"><span>${label}</span><span>${value}</span></div>`
 const stats = entries => `<dl class="pd-stats">${entries.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`
 const bar = (n,d) => `<div class="pd-bar"><i style="width:${Math.max(0,Math.min(100,n/Math.max(1,d)*100))}%"></i></div>`
-const manifest = cargo => Object.entries(cargo).filter(([,n])=>n>0).map(([k,n])=>n+' '+names[k]).join(' · ')
+const manifest = cargo => Object.entries(cargo).filter(([,n])=>n>0).map(([k,n])=>goods(k,n+' '+names[k])).join(' · ')
 function cost(items,stock) {
   return `<span class="pd-cost">${Object.entries(items).map(([k,n])=>stock[k]<n
-    ? btn('material:'+k,stock[k]+'/'+n+' '+names[k],'pd-link pd-low')
-    : `<span>${n} ${names[k]}</span>`).join('')}</span>`
+    ? material(k,stock[k]+'/'+n+' '+names[k],'pd-link pd-low')
+    : goods(k,n+' '+names[k])).join('')}</span>`
 }
 
 function research(sim,st) {
@@ -64,17 +66,18 @@ function research(sim,st) {
       ${underway?bar(t.time-g.study.left,t.time):done?'':cost(t.cost,g.stock)}</div>
       ${control}</article>`
   })
-  return title('i6','Research',status)+menu+list.join('')
+  return title('Research',status)+menu+list.join('')
 }
 
 function company(sim,st) {
   const {g}=sim, id=st.hero, def=heroes[id], h=g.heroes.find(v=>v.id===id)
-  const menu=navigation(heroes.map((v,i)=>tab('hero:'+i,v.name,i===id)))
+  const menu=navigation(heroes.map((v,i)=>tab('hero:'+i,item(portrait(v.art),v.name),i===id)))
   const damage=def.damage*(h?1+(h.level-1)*.14+h.path[0]*.22+h.gear*.38:1)
   const range=def.range*(g.weather===3?.8:1)+(h?h.path[1]*.6:0)
   const attack=['Arcane Burst','Slowing Strike','Twin Arrows'][id]
-  const intro=title('i5','Heroes',g.heroes.length+' / '+heroes.length+' recruited')+menu+
-    section(def.role+' · '+attack,h?btn('locateHero:'+id,'Locate','pd-link'):'Available to recruit')+
+  const intro=title('Heroes',g.heroes.length+' / '+heroes.length+' recruited')+menu+
+    `<div class="pd-hero">${portrait(def.art)}<div><h3>${def.role}</h3><small>${attack}</small></div>
+      ${h?btn('locateHero:'+id,'Locate','pd-link'):'<small>Available to recruit</small>'}</div>`+
     stats([['Damage',fixed(damage)],['Range',fixed(range)],['Attack time',def.delay+'s'],['Targets',(def.chain||1)+(h?.path[0]>=3?1:0)]])
   if(!h) return intro+row(cost(def.cost,g.stock),btn('recruit:'+id,'Recruit '+def.name,'pd-main',!contains(g.stock,def.cost)))
   const points=Math.max(0,h.level-1-h.path[0]-h.path[1]), gear=gearCosts[h.gear]
@@ -97,7 +100,7 @@ function overview(sim) {
   const {g}=sim
   const alerts=[]
   if(sim.outage) alerts.push(link('mana',sim.outage+' unpowered'))
-  if(g.stock.food<=g.people*2) alerts.push(link('population','Low food'))
+  if(g.stock.food<=g.people*2) alerts.push(link('population',goods('food','Low food')))
   if(sim.required>g.people) alerts.push(link('population',sim.required-g.people+' workers needed'))
   if(g.orders.length>sim.crews) alerts.push(link('freight',g.orders.length+' queued orders'))
   if(Object.values(sim.hub.out).some(n=>n>0)) alerts.push(link('inventory','Storage full'))
@@ -107,10 +110,11 @@ function overview(sim) {
   const rows=production.map(b=>{
     const status=sim.productionStatus(b,plan)
     const needed=Object.keys(B[b.id].input||{}).filter(k=>g.stock[k]<B[b.id].input[k])
-    const message=status.startsWith('Needs ')?'Needs '+needed.map(k=>material(k)).join(', '):esc(status)
+    const output=sim.output(b)
+    const message=status.startsWith('Needs ')?'Needs '+needed.map(k=>material(k,names[k],'pd-link pd-low')).join(', '):goods(output,esc(status))
     const target=sim.target(b)
-    const detail=target?` · ${g.stock[sim.output(b)]}/${target} stored`:''
-    return `<div class="pd-line"><span>${B[b.id].name}</span><span>${message}${detail}</span>${find(b)}</div>`
+    const detail=target?` · ${g.stock[output]}/${target} stored`:''
+    return `<div class="pd-line">${building(b.id)}<span>${message}${detail}</span>${find(b)}</div>`
   })
   return (alerts.length?`<div class="pd-alert">${alerts.join('')}</div>`:'')+
     stats([['Nexus health',Math.ceil(sim.hub.hp)+' / '+B.nexus.hp*sim.hub.level],['Productivity',Math.round(sim.efficiency*100)+'%'],['Power used',fixed(sim.demand)+' / '+fixed(sim.supply)],['Crews busy',g.workers.length+' / '+sim.crews]])+
@@ -126,23 +130,23 @@ function recipe(sim,k) {
   const region=biomes.findIndex(b=>b[2]===k)
   if(region>=0)sources.push(B.camp)
   const rows=sources.map(d=>{
-    const where=d.id==='camp'?find(g.rifts[region],biomes[region][0]):d.node?'Near '+names[d.node]:d.river?'Riverbank':'Open ground'
+    const where=d.id==='camp'?find(g.rifts[region],biomes[region][0]):d.node?'Near '+goods(d.node):d.river?'Riverbank':'Open ground'
     const components=d.input?Object.entries(d.input).map(([id,n])=>material(id,n+' '+names[id])).join(' + '):where
     const amount=d.id==='camp'?sim.yieldOf({...g.rifts[region],id:'camp'}):k===d.extra?(g.tech.bio0?6:3):sim.yieldOf(d)
     const unlock=d.need&&!g.tech[d.need]?link('tech:'+d.need,'Requires '+heading(tech[d.need].name)):''
-    return row(`<b>${d.name}</b> · ${amount} per batch<small>${components}</small>`,unlock)
+    return row(`<b>${building(d.id)}</b> · ${amount} per batch<small>${components}</small>`,unlock)
   })
   if(k==='divinesparks') rows.push(row('Titan hunts and wave bosses',g.tech.rift?link('rifts','Portals'):link('tech:rift','Rift Walking')))
   if(products.length) rows.push(`<p>Used for · ${products.map(d=>material(d.out)).join(' · ')}</p>`)
   if(sim.hub.out[k]) rows.push(`<p class="pd-low">${sim.hub.out[k]} held at the Nexus · Storage full</p>`)
-  return `<div class="pd-detail">${section(names[k],g.stock[k]+' / '+sim.storage)}${rows.join('')}</div>`
+  return `<div class="pd-detail">${section(goods(k),g.stock[k]+' / '+sim.storage)}${rows.join('')}</div>`
 }
 
 function inventory(sim,st) {
   const {g}=sim
   return materials.map((tier,i)=>{
     const keys=tier.map(n=>n.toLowerCase().replaceAll(' ',''))
-    const items=keys.map(k=>btn('material:'+k,`<span>${names[k]}</span><b>${g.stock[k]}</b>`,st.material===k?'pd-on':sim.hub.out[k]?'pd-low':g.stock[k]?'':'pd-empty'))
+    const items=keys.map(k=>btn('material:'+k,`${goods(k)}<b>${g.stock[k]}</b>`,st.material===k?'pd-on':sim.hub.out[k]?'pd-low':g.stock[k]?'':'pd-empty'))
     return section('Tier '+['I','II','III','IV','V'][i])+`<div class="pd-store">${items.join('')}</div>`+
       (keys.includes(st.material)?recipe(sim,st.material):'')
   }).join('')
@@ -150,7 +154,7 @@ function inventory(sim,st) {
 
 function population(sim){
   const {g}=sim
-  const growth=sim.beds<=g.people?'No vacant beds':g.stock.food<=2*g.people?'Requires '+(2*g.people+1)+' Food':Math.ceil(18-g.growth)+'s'
+  const growth=sim.beds<=g.people?'No vacant beds':g.stock.food<=2*g.people?'Requires '+goods('food',(2*g.people+1)+' Food'):Math.ceil(18-g.growth)+'s'
   return stats([['Housing',g.people+' / '+sim.beds],['Happiness',g.happy+'%'],['Jobs',sim.required],['Available',sim.free]])+
     `<div class="pd-columns"><div>${section('Workforce')}${jobs.map((job,i)=>row(job,sim.roles[i])).join('')}</div><div>
     ${section('Growth')}${row('Next arrival',growth)}
@@ -164,7 +168,7 @@ function population(sim){
 
 function mana(sim){
   const {g}=sim, without=sim.live.filter(b=>!b.ok)
-  const failures=without.map(b=>row(B[b.id].name+' · '+(b.relay?'Supply deficit':'Disconnected'),find(b),'pd-low'))
+  const failures=without.map(b=>row(building(b.id)+' · '+(b.relay?'Supply deficit':'Disconnected'),find(b),'pd-low'))
   const grids=[...sim.networks.values()].map((n,i)=>{
     const charge=n.bats.reduce((a,b)=>a+b.charge,0)
     const reserve=n.bats.length?' · '+fixed(charge)+' / '+n.bats.length*120+' reserve':''
@@ -184,7 +188,7 @@ function freight(sim){
   const types={haul:'Pickup',build:'Construction',upgrade:'Upgrade',salvage:'Salvage',gather:'Gather',repair:'Repairs',return:'Returning'}
   const waiting=sim.live.filter(b=>b!==sim.hub&&Object.values(b.out).some(v=>v>0))
   const active=g.workers.map(w=>row(`<b>${modes[w.mode]}</b> · ${w.back?'Returning':types[w.type]||'Delivery'}<small>${manifest(w.cargo)||'Empty'}</small>`,find(w)))
-  const queue=waiting.map(b=>row(`<b>${B[b.id].name}</b><small>${manifest(b.out)}</small>`,find(b)))
+  const queue=waiting.map(b=>row(`<b>${building(b.id)}</b><small>${manifest(b.out)}</small>`,find(b)))
   const upgrade=['work','automation','flight'].find(id=>!g.tech[id])
   return stats([['Crews busy',g.workers.length+' / '+sim.crews],['Queued orders',g.orders.length],['Golems',sim.golems],['Skyships',sim.sky]])+
     section('In Transit',upgrade?link('tech:'+upgrade,heading(tech[upgrade].name)):'')+
@@ -221,7 +225,7 @@ function objectives(sim){
   const pending=quests.map((_,i)=>i).filter(i=>!g.done.includes(i))
   let content=section('Reclaim Elderfall',g.done.length+' / '+quests.length)+bar(g.done.length,quests.length)
   if(g.won)content+=row('Continent restored','Complete','pd-good')
-  if(pending.length)content+='<p>Each milestone grants 15 Wood and 10 Stone.</p>'
+  if(pending.length)content+='<p>Each milestone grants '+goods('wood','15 Wood')+' and '+goods('stone','10 Stone')+'.</p>'
   const ranges=[[0,7],[7,14],[14,quests.length]]
   for(const [part,[start,end]] of ranges.entries()){
     const open=pending.filter(i=>i>=start&&i<end)
@@ -245,12 +249,12 @@ function portals(sim){
   const requirement=endgame
     ?row(g.won?'The continent is free':g.stock.worldseed?'Restore the continent':material('worldseed','World Seed required'),find(sim.hub,'Nexus'))
     :!g.tech.rift?row('Seal portals and hunt titans',link('tech:rift','Rift Walking'))
-    :row('Sealing cost · 60 mana',cost({enchantedstone:4,spellcomponents:2},g.stock))
+    :row('Sealing cost · '+goods('mana','60 mana'),cost({enchantedstone:4,spellcomponents:2},g.stock))
   const regions=g.rifts.map(p=>{
     const b=biomes[p.b], held=sim.claim[index(p.x,p.y)], seen=sim.seen[index(p.x,p.y)]
     const bearing=['East','Southeast','South','Southwest','West','Northwest','North','Northeast'][(Math.round(Math.atan2(p.y,p.x)*4/Math.PI)+8)%8]
     const status=p.sealed?'Purified':held?'Claimed':seen?'Discovered':bearing
-    return `<div class="pd-line"><span><b>${b[0]}</b><small>${names[b[2]]}</small></span>
+    return `<div class="pd-line"><span><b>${b[0]}</b><small>${goods(b[2])}</small></span>
       <span class="${held||p.sealed?'pd-good':''}">${status}</span>${find(p)}</div>`
   })
   return summary+requirement+regions.join('')
@@ -276,9 +280,9 @@ export function panel(page,ctx){
   let content=''
   if(Object.hasOwn(realm,page)){
     const label=page==='inventory'?sim.storage+' capacity per material':sim.live.length+' active structures'
-    content=title('i7','The Realm',label)+tabs(realmTabs,page)+realm[page](sim,st)
+    content=title('The Realm',label)+tabs(realmTabs,page)+realm[page](sim,st)
   } else if(Object.hasOwn(journal,page)){
-    content=title('m0','Campaign',sim.g.waves+' waves repelled')+tabs(questTabs,page)+journal[page](sim)
+    content=title('Campaign',sim.g.waves+' waves repelled')+tabs(questTabs,page)+journal[page](sim)
   } else if(page==='research') content=research(sim,st)
   else if(page==='heroes') content=company(sim,st)
   else return ''

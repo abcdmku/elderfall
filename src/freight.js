@@ -18,6 +18,8 @@ function clearLane(f,i,j){
  const across=Math.sign(d)*side
  return f.cost[i+across]&&f.cost[j-across]
 }
+// Walkers share the same half-tile geometry without using freight portals.
+export const laneGrid={key,point,offsets,clearLane}
 function solve(f,portals){
  const {cost}=f
  const best=f.best=new Float64Array(cost.length).fill(Infinity)

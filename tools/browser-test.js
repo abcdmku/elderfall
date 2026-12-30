@@ -107,10 +107,13 @@ async function run() {
   const countdown = '#waves .threat span'
   const initial = await page.locator(countdown).textContent()
   await page.waitForFunction(([s, text]) => document.querySelector(s).textContent !== text, [countdown, initial])
-  assert.equal(await page.locator('#resources .resource-art').count(), 6)
+  assert.equal(await page.locator('#resources .miniature.goods').count(), 6)
+  assert.equal(await page.locator('#tabs .miniature.structure').count(), 6)
   await visible('#objective:has-text("Build a Lumber Camp")')
   await click('objective')
   await visible('#hint:has-text("Lumber Camp")')
+  await visible('#hint .price .goods')
+  await visible('#choices .on .structure')
   await page.keyboard.press('Escape')
   await tile(3, 3)
   await visible('#inspect h3:has-text("Farm")')
@@ -226,6 +229,30 @@ async function run() {
   assert.equal(before.seed, after.seed)
   assert.equal(after.wave, 0)
   assert.deepEqual(after.tech, before.tech)
+  await close()
+  await click('i:close')
+  for (const [width,height] of [[320,568],[390,844],[736,380]]) {
+    await page.setViewportSize({width,height})
+    const issues=await page.evaluate(()=>{
+      const errors=[]
+      const bar=getComputedStyle(document.querySelector('#hud'),'::before')
+      const top=getComputedStyle(document.querySelector('#top'))
+      for (const part of [bar,top]) {
+        if (part.backgroundImage!=='none'||!part.backgroundColor.startsWith('rgb(')) errors.push('expected opaque mobile bars')
+      }
+      const boxes=['resources','clock','waves','objective','crest','tabs','spells','rail','atlas'].map(id=>
+        [id,document.getElementById(id).getBoundingClientRect()])
+      for (const [i,[id,a]] of boxes.entries()) {
+        if (!a.width||a.left<-.1||a.right>innerWidth+.1||a.bottom>innerHeight+.1) errors.push(id+' outside viewport')
+        for (const [name,b] of boxes.slice(i+1)) {
+          if (Math.min(a.right,b.right)>Math.max(a.left,b.left)+.1&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)+.1)
+            errors.push(id+' overlaps '+name)
+        }
+      }
+      return errors
+    })
+    assert.deepEqual(issues,[],width+'px mobile HUD')
+  }
   await graphics()
   assert.deepEqual(errors, [])
   console.log('Browser smoke passed for', url)

@@ -26,9 +26,9 @@
   border-bottom:1px solid var(--ix-line);
   margin-bottom:2px;
 }
-#inspect .ix header>svg{
-  width:24px;
-  height:24px;
+#inspect .ix header>:is(svg,.miniature){
+  width:43px;
+  height:43px;
   color:var(--ix-accent);
 }
 #inspect .ix h3{
@@ -121,7 +121,7 @@
 #inspect .ix-group button{flex:1}
 #inspect .ix-price{gap:6px}
 #inspect .ix-price span{gap:2px}
-#inspect .ix-price svg{width:15px;height:15px}
+#inspect .ix-price :is(svg,.miniature){width:20px;height:20px}
 #inspect .ix-next{
   display:grid;
   gap:3px;

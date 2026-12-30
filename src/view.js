@@ -94,7 +94,7 @@ export class View{
    for(const list of [g.heroes,g.workers,g.monsters,g.shots])for(const o of list){
      let p=this.previous.get(o)
      if(!p){p={};this.previous.set(o,p)}
-     p.fromX=o.x;p.fromY=o.y;p.fromWalk=o.walked
+     p.fromX=o.x;p.fromY=o.y;p.fromWalk=o.walked??0
    }
  }
  position(o){

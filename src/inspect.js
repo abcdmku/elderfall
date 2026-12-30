@@ -20,7 +20,7 @@ const head = (art,title,sub) =>
 const meter = (label,value,total,kind='') =>
   row(label,Math.ceil(value)+' / '+total)+'<div class="ix-meter '+kind+'"><div style="width:'+
     Math.max(0,Math.min(value/total*100,100))+'%"></div></div>'
-const amount = obj => Object.keys(obj).filter(k=>obj[k]>0 && names[k]).map(k=>Number(obj[k])+' '+names[k]).join(' · ')
+const amount = obj => Object.keys(obj).filter(k=>obj[k]>0 && names[k]).map(k=>symbol(k)+Number(obj[k])+' '+names[k]).join(' · ')
 const maxHealth = b => B[b.id].hp*b.level
 const repairCost = b => Math.ceil((maxHealth(b)-b.hp)/25)
 const claimed = (sim,p) => sim.claim[index(p.x,p.y)]===1
@@ -229,7 +229,7 @@ function portal(sim,p){
 
 function hero(sim,h){
   const d=heroes[h.id]
-  return head(d.portrait,d.name,d.role+' · Level '+h.level)+
+  return head(d.art,d.name,d.role+' · Level '+h.level)+
     meter('Experience',h.xp,h.level*40,'ix-cyan')+battle(sim,h,d,true)+
     button('move','Move '+d.name,'primary')+button('heroes','Skills and equipment')
 }

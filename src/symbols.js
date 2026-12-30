@@ -1,5 +1,5 @@
 import glyphs, { aliases } from './glyphs.js'
-import {resourceArt} from './art/header.js'
+import {miniature,structureIcon,portrait} from './miniatures.js'
 
 // Biomes, units, and deposits still use atlas IDs as their visual keys.
 const sheets = {
@@ -17,7 +17,7 @@ const art = Object.fromEntries(Object.entries(sheets).flatMap(([prefix,ids])=>
 // The containing control supplies size and color.
 export function symbol(id) {
   const key = art[id] ?? id
-  const painted=key!=='mana'&&resourceArt(key)
+  const painted=portrait(id)||miniature(key)||structureIcon(key)
   if(painted)return painted
   const name = aliases[key] ?? key
   return Object.hasOwn(glyphs,name) ? glyphs[name] : glyphs.package
