@@ -105,19 +105,23 @@
 .pd-row > span:last-child:empty {display:none}
 .pd-row .pd-button:not(.pd-link) {white-space:nowrap; min-width:84px}
 .pd .pd-row small:first-of-type {margin-top:3px}
-.pd-cost,.pd-alert,.pd-reward {display:flex; gap:3px 14px; align-items:center; flex-wrap:wrap; font-size:15px}
-.pd-cost,.pd-reward {font-weight:600}
+.pd-cost,.pd-reward {display:flex; gap:3px 14px; align-items:center; flex-wrap:wrap; font-size:15px; font-weight:600}
 .pd-cost .pd-link {min-height:32px; text-align:left}
 .pd-cost > .pd-link .pd-item > :last-child {text-decoration:underline; text-decoration-color:#ffb79677; text-underline-offset:3px}
 .pd-row .pd-cost {margin-top:6px}
-.pd-alert {margin:10px 0}
-.pd-alert .pd-link {color:var(--pd-rose)}
 .pd-reward {font-size:14px; color:var(--pd-note)}
 .pd-reward .pd-item {color:var(--pd-type)}
 .pd-bar {height:5px; background:#374f43; margin:10px 0 12px; overflow:hidden; border-radius:2px}
 .pd-bar i {display:block; height:100%; background:var(--pd-brass)}
-.pd-line {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto; gap:16px; align-items:center}
-.pd-line > span:nth-child(2) {color:var(--pd-note)}
+#mini {display:block; width:min(100%,max(240px,58dvh)); aspect-ratio:504/372; cursor:crosshair; touch-action:manipulation; border:1px solid #93825f; margin:10px auto 0}
+.pd-regions {container-type:inline-size; min-width:0}
+.pd-line {display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:14px; align-items:center; padding:8px 0}
+.pd-line > span:nth-child(2) {color:var(--pd-note); font-size:15px}
+@container (max-width:320px) {
+  .pd-line {grid-template-columns:minmax(0,1fr) auto; gap:2px 8px}
+  .pd-line > span:nth-child(2) {grid-area:2/1}
+  .pd-line > .pd-link {grid-area:1/2/3/3}
+}
 .pd-log {display:grid; grid-template-columns:50px 1fr; gap:14px}
 .pd-log time {color:var(--pd-brass)}
 .pd-columns {display:grid; grid-template-columns:1fr 1fr; gap:36px}
@@ -176,7 +180,6 @@
   .pd .pd-terms {grid-column:1/-1; gap:8px}
   .pd-terms .pd-main {min-width:120px; padding-inline:10px}
   .pd .pd-hero .portrait {width:108px; height:108px}
-  .pd .pd-line {gap:10px}
   .pd .pd-stats {grid-template-columns:repeat(2,minmax(0,1fr))}
   .pd .pd-stats dd {font-size:18px}
   .pd .pd-hero+.pd-stats {grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px}
@@ -194,9 +197,6 @@
   .pd .pd-hero .portrait {width:92px; height:92px}
   .pd .pd-hero h3 {font-size:23px}
   .pd-hero p {font-size:15px}
-  .pd .pd-line {grid-template-columns:minmax(0,1fr) auto; gap:2px 8px}
-  .pd-line > span:nth-child(2) {grid-area:2/1; font-size:15px}
-  .pd-line > .pd-link {grid-area:1/2/3/3}
   .pd .pd-row {gap:12px}
   .pd .pd-recruit {display:grid; grid-template-columns:minmax(0,1fr); gap:8px}
   .pd-recruit .pd-main {width:100%}

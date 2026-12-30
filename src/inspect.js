@@ -146,7 +146,7 @@ function nexus(sim){
     g.monsters.length || g.active?'Defeat the remaining enemies.':''
   return row('Portals sealed',sim.count+' / 8')+row('World Seed',g.stock.worldseed+' / 1')+
     (amount(sim.hub.out)?warn('Waiting for storage · '+amount(sim.hub.out)):'')+
-    group(button('realm','Kingdom')+button('rifts','Portals'))+
+    button('rifts','View portals')+
     warn(reason)+button('restore','Plant World Seed','primary',!!reason)
 }
 
@@ -178,6 +178,7 @@ function structure(sim,b){
   if(d.beds)html+=row('Housing',d.beds*b.level+' citizens')
   if(d.claim)html+=row('Claim radius',tiles(d.claim))
   if(d.crews)html+=row('Porter crews','+'+d.crews)
+  if(b.id==='store')html+=button('freight','View deliveries')
   if(d.link)html+=row('Grid reach',tiles(d.link))
   if(d.source)html+=row('Base generation','+'+d.source*b.level*(b.id==='well' && g.tech.bio2?1.5:1)+' mana')
   if(d.reserve)html+=meter('Charge',b.charge,d.reserve,'ix-cyan')
@@ -278,7 +279,7 @@ export function action(cmd,ctx){
     panelAction('p:open:tech:'+target,ctx)
     return
   }
-  if(['heroes','realm','rifts'].includes(key)){ctx.open(key);return}
+  if(['heroes','freight','rifts'].includes(key)){ctx.open(key);return}
   if(g.lost||g.won)return
   if(key==='move' && h){ctx.close();ctx.orderHero(h.id);return}
   if(key==='build' && n){ctx.build(harvester(n).id);return}

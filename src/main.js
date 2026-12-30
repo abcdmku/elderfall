@@ -5,7 +5,7 @@ import {View} from './view.js'
 import {buildCell} from './land.js'
 import {miniature,structureIcon} from './miniatures.js'
 import {drawHeader} from './header.js'
-import {realmMap} from './minimap.js'
+import {drawMap} from './minimap.js'
 import {spellArt} from './art/spells.js'
 import {warmMotion} from './art/motion.js'
 import {campaignStep,panel,action as panelAction,talentPoints} from './panels.js'
@@ -22,7 +22,7 @@ function html(id,str){
 const timer=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
 const cost=o=>Object.entries(o||{}).map(([k,n])=>n+' '+names[k]).join(' · ')
 
-const modals=['realm','mana','inventory','population','freight','research','heroes','rifts','history','quests','settings','new','end']
+const modals=['mana','inventory','population','freight','research','heroes','rifts','history','quests','settings','new','end']
 const prefix='elderfall:v1:'
 let storageOK=true
 function read(key){
@@ -75,7 +75,7 @@ function menu(){
    return `<div class="menu"><h2>${g.won?'The continent blooms':'The Nexus has fallen'}</h2><p>${g.won?'The World Seed took root. All eight regions are free of corruption.':'Your heroes remember their training. Load an earlier save or take them to a new world.'}</p><p>${g.waves} waves survived · ${g.kills} foes slain · ${sim.count} portals sealed · ${timer(g.time)}</p>${button('settings','Saved kingdoms')}${button('new','New campaign','','primary')}${button('close','View final map')}</div>`
  }
  return `<div class="menu"><h2>Game menu</h2><p>World ${sim.g.seed} · ${timer(sim.g.time)} elapsed · ${storageOK?'Autosaves every 12 seconds':'Browser storage unavailable'}</p>
- ${button('close','Return to the realm','','primary')}
+ ${button('close','Back to game','','primary')}
  <div class="line">${button('mute',glyph[muted?'speaker-slash':'speaker-high']+(muted?' Sound off':' Sound on'))}${button('grid',glyph.lightning+(ui.grid?' Hide grid':' Mana grid'))}</div>
  <hr><h3>Saved kingdoms <small id="slotStatus" role="status"></small></h3>
  ${[1,2,3].map(i=>{
@@ -99,7 +99,7 @@ function open(next){
  $('dialog').classList.toggle('narrow',['settings','new','end'].includes(next))
  html('content',panel(next,ctx)||menu())
  if(page==='settings'&&!same)$('slotStatus').textContent=''
- if(page==='map')realmMap(view,$('mini'),(x,y)=>{ctx.center(x,y);close()})
+ if(page==='rifts')drawMap(view,$('mini'),(x,y)=>{ctx.center(x,y);close()})
  $('dialog').scrollTop=menuScroll
  if(!same)$('dismiss').focus({preventScroll:true})
  hud()
@@ -231,7 +231,7 @@ function hud(){
  const points=g.heroes.reduce((n,h)=>n+talentPoints(h),0)
  const heroLabel=points?'Heroes · '+points+' talent point'+(points===1?'':'s')+' available':'Heroes'
  html('rail',button('research','Research','Research · R',g.study?'studying':'')+
-   button('heroes','Heroes',heroLabel,points?'trainable':'')+button('realm','Realm','Kingdom overview'))
+   button('heroes','Heroes',heroLabel,points?'trainable':''))
  const rail=$('rail')
  if(points)rail.querySelector('.trainable').setAttribute('aria-label',heroLabel)
  if(g.study){
@@ -374,7 +374,7 @@ document.onkeydown=e=>{
  if(k===' ')act('pause')
  if(k==='h')act('home')
  if(k==='r')open('research')
- if(k==='m')open('map')
+ if(k==='m')open('rifts')
  if(k==='g')act('grid')
  if('qef'.includes(k))act('spell:'+'qef'.indexOf(k))
  if(/^[1-6]$/.test(k)){

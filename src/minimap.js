@@ -157,7 +157,7 @@ function shade(cache,sim) {
   cache.seen=sim.g.seen.length
 }
 
-export function realmMap(view,mini,travel) {
+export function drawMap(view,mini,travel) {
   const {sim}=view, g=sim.g
   mini.onclick=e=>{
     const box=mini.getBoundingClientRect()

@@ -161,6 +161,21 @@ async function run() {
   await click('pause')
   await visible('#hint:has-text("Paused")')
   await checkDepth()
+  await tile(0, 0)
+  await visible('#inspect [data-cmd="i:rifts"]')
+  assert.equal(await page.locator('[data-cmd="i:realm"]').count(), 0)
+  await click('i:rifts')
+  await visible('#mini')
+  await close()
+  await click('i:close')
+  await tile(3, -2)
+  await click('i:freight')
+  assert.equal(await page.locator('#dialog h2').textContent(), 'Deliveries')
+  await close()
+  await click('i:close')
+  await page.keyboard.press('m')
+  await visible('#mini')
+  await close()
   await tile(-5, -3)
   await visible('#inspect h3:has-text("Wood")')
   await click('i:build')
@@ -191,7 +206,7 @@ async function run() {
   await page.keyboard.press('g')
 
   for (const [id, heading] of [
-    ['heroes', 'Heroes'], ['realm', 'The Realm'], ['quests', 'Campaign']
+    ['heroes', 'Heroes'], ['quests', 'Campaign']
   ]) {
     await click(id, page.locator(id === 'quests' ? '#objective' : '#rail'))
     assert.equal(await page.locator('#dialog h2').textContent(), heading)
@@ -292,8 +307,15 @@ async function run() {
       return errors
     })
     assert.deepEqual(issues,[],width+'px mobile HUD')
-    await click('realm')
-    await click('p:open:map')
+    assert.deepEqual(await page.locator('#rail button').allTextContents(), ['Research','Heroes'])
+    for (const [key,heading] of [['wood','Storage'],['mana','Mana Grid'],['people','Citizens']]) {
+      await page.locator('#resources .res-'+key).click()
+      assert.equal(await page.locator('#dialog h2').textContent(),heading)
+      assert.equal(await page.locator('#dialog .pd-tabs').count(),0)
+      await close()
+    }
+    await click('quests',page.locator('#objective'))
+    await click('p:open:rifts',page.locator('#dialog .pd-tabs'))
     await visible('#mini')
     await page.locator('#mini').click()
     await hidden('#dialog')
