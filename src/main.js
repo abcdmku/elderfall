@@ -308,11 +308,12 @@ function frame(now){
   carry+=dt*speed
   while(carry>=.05){
     const previous=sim.fx.length,shots=sim.g.shots.length
+    if(carry<.1)view.beforeStep()
     sim.tick(.05);carry-=.05
     if(sim.g.shots.length>shots)play(sim.g.shots.at(-1)?.magic?'magic':'arrow')
     if(sim.fx.length>previous)play(sim.fx.at(-1).k==='build'?'build':'hit')
   }
-  view.draw(sim.g.time,ui)
+  view.draw(sim.g.time+carry,ui,carry/.05)
  }
  for(const e of sim.events.splice(0)){
    if(e.kind==='victory'||e.kind==='defeat'){save();open('end')}

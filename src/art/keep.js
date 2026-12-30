@@ -21,11 +21,11 @@ const unit=v=>{const l=Math.hypot(...v)||1;return [v[0]/l,v[1]/l,v[2]/l]}
 
 const PLAIN=0,STONE=1,SLATE=2,WOOD=3,LEAF=4,GLOW=5,SHRUB=6,ROCK=7,PAVING=8
 
-const limestone=[0xd6c3a2,0xcfba99,0xdcc9a9,0xcab79d,0xd3c6ae,0xd8be98]
-const dressed=[0xdfcdad,0xd8c5a4,0xe2d2b5,0xd5c3a5]
-const rubble=[0xa18f77,0xaa9880,0x93846f,0xa5947c,0x9b8a78]
-const slate=[0x335b5b,0x396361,0x2f5555,0x406a66,0x375d56,0x3b6267]
-const oldSlate=[0x4c6d68,0x57604c,0x456058]
+const limestone=[0xe2cca4,0xdac097,0xe7d3ad,0xd6bf9d,0xddcdae,0xe3c491]
+const dressed=[0xe9d5ae,0xe2cca3,0xecdab8,0xdfcaa5]
+const rubble=[0xb19c7e,0xbaa587,0xa49176,0xb6a184,0xaa967e]
+const slate=[0x3a5e5d,0x426764,0x355756,0x4a706b,0x3f615a,0x43666b]
+const oldSlate=[0x5b7872,0x646a54,0x506860]
 const lead=0x5c6d65,timber=0x5d4230,oak=0x7a5a3d,pitch=0x3d3028,iron=0x35322f
 const madder=0x9a3a2b
 const plaster=[0xd5c19d,0xcfb993,0xdac8a8]
@@ -250,7 +250,7 @@ function build(){
     const lit=o.fill!=='dark'&&(o.lit??rand()<.72)
     const pane=outline(o,z-deep).reverse().map(p=>[...p,mix(1.18,.66,(p[1]-o.y)/o.h)])
     if(o.fill==='dark')as(PLAIN,()=>face(0x2f2a28,pane))
-    else if(lit)as(GLOW,()=>face(pick([0xd08d45,0xdba058,0xc27e3e]),pane,1.3))
+    else if(lit)as(GLOW,()=>face(pick([0xd08d45,0xdba058,0xc27e3e]),pane,1.62))
     else as(PLAIN,()=>face(0x46524f,pane))
     if(o.fill==='dark')return
     as(PLAIN,()=>{
@@ -274,7 +274,7 @@ function build(){
     const inner={...o,w:o.w-.1,h:o.h-.06,rise:o.rise-.06}
     const back=z-.21,half=inner.w/2
     as(GLOW,()=>{
-      const glow=outline(inner,back+.001).reverse().map(p=>[...p,mix(1.35,.24,clamp((p[1]-o.y)/o.h*1.12))])
+      const glow=outline(inner,back+.001).reverse().map(p=>[...p,mix(1.85,.34,clamp((p[1]-o.y)/o.h*1.12))])
       face(0xa8622c,glow)
       // The lit passage narrows to the inner court door.
       face(0x54301d,outline({...inner,w:half*.8,h:inner.h*.62,rise:inner.rise*.55},back+.004).reverse())
@@ -639,8 +639,7 @@ function build(){
         for(let j=0;j<n;j++){
           block(mix(-len/2,len/2,(j+.5)/n),top+rand(-.003,.004),rand(-.003,.003),len/n*.985+.005,.044,thick+.05,pick(dressed),.965,rand(.94,1.06))
         }
-        if(crenels)for(let j=0;j<n;j+=1){
-          if((i*n+j)%2)continue
+        if(crenels)for(let j=i*n%2;j<n;j+=2){
           merlon(mix(-len/2,len/2,(j+.5)/n),top+.04,0,.12,.105,thick*.88)
         }
       })
@@ -660,14 +659,17 @@ function build(){
     })
   }
   function stairs(x,z,low,high,w,run,count){
-    as(PAVING,()=>{for(let i=0;i<count;i++){
-      const y=mix(low,high,(i+1)/count),front=z-run*i/count,deep=run/count
-      for(let k=0;k<3;k++){
-        const worn=k===1?1.05:.98
-        block(x+(k-1)*w/3,low-.02,front-deep*.5,w/3*.992,y-low+.02+rand(-.003,.003),deep*1.02,pick(dressed),1,worn*rand(.95,1.04))
+    as(PAVING,()=>{
+      for(let i=0;i<count;i++){
+        const y=mix(low,high,(i+1)/count),front=z-run*i/count,deep=run/count
+        for(let k=0;k<3;k++){
+          // The middle of each tread is worn pale.
+          const worn=k===1?1.05:.98
+          block(x+(k-1)*w/3,low-.02,front-deep*.5,w/3*.992,y-low+.02+rand(-.003,.003),deep*1.02,pick(dressed),1,worn*rand(.95,1.04))
+        }
+        block(x,y-.012,front-deep*.42,w+.012,.016,deep*1.04,pick(dressed),1,1.05)
       }
-      block(x,y-.012,front-deep*.42,w+.012,.016,deep*1.04,pick(dressed),1,1.05)
-    }})
+    })
   }
   // Uneven turf and beds between a building and the parapet.
   function turf(outer,inner,y,ramp=[0x4a5a30,0x6d7d3c,0x91984c]){
@@ -721,7 +723,7 @@ function build(){
     const n=8,r=.5,c=Math.cos(Math.PI/n),s=Math.sin(Math.PI/n),top=2.56
     drum({n,r,from:.3,to:top,batter:.1,rise:.7,holes:i=>i%2
       ?[slit(0,2.12,.2)]
-      :[lancet(0,2.04,.105,.32)]})
+      :[lancet(0,2.04,.105,.32,{lit:true})]})
     ring(n,r,1.93,.032,.02)
     ring(n,r,top-.012,.03,.018)
     for(let i=0;i<n;i++)at(0,0,0,i*tau/n,()=>{
@@ -745,7 +747,7 @@ function build(){
   // West tower: square, with an oak fighting gallery under a tall roof.
   at(-.985,0,-.25,.05,()=>{
     const half=.255,top=1.75
-    const holes=[[lancet(0,1.12,.125,.36)],[lancet(0,1.16,.11,.34)],[],[slit(0,1.3)]]
+    const holes=[[lancet(0,1.12,.125,.36,{lit:true})],[lancet(0,1.16,.11,.34)],[],[slit(0,1.3)]]
     for(let i=0;i<4;i++)at(0,0,0,i*tau/4,()=>wall({
       half:y=>half+.05*Math.max(0,1-(y-.7)/.4)**2,out:y=>half+.05*Math.max(0,1-(y-.7)/.4)**2,from:.7,to:top,holes:holes[i]
     }))
@@ -761,6 +763,7 @@ function build(){
           const a=mix(-g,g,k/boards),b=mix(-g,g,(k+1)/boards)-.004,z=g+rand(0,.005)
           face(pick([oak,timber,0x6d4f37,0x80624a]),[[a,floor-.012,z,.84],[b,floor-.012,z,.84],[b,floor+.13,z],[a,floor+.13,z]],rand(.88,1.08))
         }
+        face(0x2a2320,[[-g,floor-.01,g-.012],[g,floor-.01,g-.012],[g,floor+.12,g-.012],[-g,floor+.12,g-.012]])
         face(0x2a2320,[[-g,floor+.12,g-.035],[g,floor+.12,g-.035],[g,head,g-.035],[-g,head,g-.035]])
         for(let k=0;k<=5;k++)block(mix(-g+.015,g-.015,k/5),floor+.12,g-.008,.03,.16,.03,oak)
         block(0,floor+.122,g+.004,2*g+.03,.026,.03,oak,1,1.08)
@@ -768,16 +771,13 @@ function build(){
         for(const x of [-.19,-.064,.064,.19])beam([x,floor-.15,half-.004],[x,floor-.02,g+.004],.03,.034,timber)
       })
     })
-    at(0,0,0,tau/8,()=>{
-      // spire() lays its first panel facing +z, so undo the corner turn.
-      at(0,0,0,-tau/8,()=>spire({n:4,r:(g+.07)*Math.SQRT2,y:head,h:1.12,flare:.3,size:.09}))
-    })
+    spire({n:4,r:(g+.07)*Math.SQRT2,y:head,h:1.12,flare:.3,size:.09})
     at(0,0,0,.42,()=>pennant(head+1.08,.42,.44,.1))
   })
 
   // Solar wing, standing taller behind the hall.
   at(.93,0,-.56,0,()=>range({w:.58,d:.74,base:.3,eave:1.76,ridge:2.3,over:.085,end:.085,
-    front:[lancet(0,1.8,.1,.24)],
+    front:[lancet(0,1.8,.1,.24,{lit:true})],
     right:[lancet(-.18,1.1,.115,.38),lancet(.1,1.1,.115,.38),slit(-.04,.72)]}))
   chimney(1.03,1.95,-.72,.52)
 
@@ -791,7 +791,7 @@ function build(){
 
   // Great hall. Its long south wall looks over the lower garden.
   at(.4,0,.02,Math.PI/2,()=>range({w:.74,d:1.42,base:.3,eave:1.3,ridge:1.9,over:.09,
-    left:[lancet(.09,.68,.12,.42),lancet(.33,.68,.12,.42),lancet(.56,.68,.12,.42)],
+    left:[.09,.33,.56].map(x=>lancet(x,.68,.12,.42,{lit:x!==.33})),
     front:[lancet(.05,.72,.19,.52,{bow:4}),slit(.05,1.42,.14)]}))
   for(const x of [.61,.845])buttress(x,.39,.34,.78,.085,.11)
   // Two timber dormers break its south slope.
@@ -858,7 +858,9 @@ function build(){
 
   at(-.1,0,0,0,()=>{
     block(0,-.02,1.07,.78,.362,.22,rubble[1])
-    as(PAVING,()=>{for(let i=0;i<4;i++)for(let k=0;k<2;k++)block((i-1.5)*.16+(k?.02:0),.335,1.02+k*.09,.156,.014,.086,pick(dressed),1,rand(.92,1.05))})
+    as(PAVING,()=>{
+      for(let i=0;i<4;i++)for(let k=0;k<2;k++)block((i-1.5)*.16+(k?.02:0),.335,1.02+k*.09,.156,.014,.086,pick(dressed),1,rand(.92,1.05))
+    })
     stairs(0,1.73,0,.34,.56,.58,8)
     for(const s of [-1,1]){
       const x=s*.345
@@ -871,11 +873,11 @@ function build(){
         }
         beam([x,y(a)+.012,z(a)],[x,y(b)+.012,z(b)-.006],.135,.044,pick(dressed),rand(.95,1.06))
       }
-      post(x,-.03,1.72,.115,.25)
+      post(x,-.03,1.672,.115,.25)
       post(x,-.02,1.07,.13,.68,0,true)
       as(PLAIN,()=>{
         block(x,.692,1.07,.062,.012,.062,iron)
-        as(GLOW,()=>block(x,.702,1.07,.044,.062,.044,0xd79a4c,1,1.15))
+        as(GLOW,()=>block(x,.702,1.07,.044,.062,.044,0xdfa557,1,1.5))
         for(const a of [-1,1])for(const b of [-1,1])block(x+a*.025,.702,1.07+b*.025,.008,.066,.008,iron)
         block(x,.766,1.07,.074,.036,.074,iron,.25)
       })
@@ -910,8 +912,8 @@ function build(){
 
   const planting=[
     // Lower bailey beds, high enough to crest the parapet.
-    [.4,.38,.62,.13,laurel],[.68,.4,.93,.15,box,mauve],[.84,.38,.55,.11,sage],[1.2,.4,.55,.15,laurel,mauve],
-    [.47,.4,1.02,.12,sage,rose],[1.24,.38,.3,.11,box],[1.0,.4,.78,.13,box,cream],
+    [.4,.38,.62,.13,laurel],[.67,.5,.93,.16,box,mauve],[.84,.38,.55,.11,sage],[1.2,.52,.55,.16,laurel,mauve],
+    [.48,.5,1.03,.12,sage,rose],[1.24,.42,.3,.12,box],[.98,.51,.78,.14,box,cream],[.82,.52,.9,.09,sage,rose],
     // West terraces.
     [-1.13,.82,.13,.15,box,mauve],[-1.3,.82,-.02,.13,laurel,mauve],[-.95,.82,.26,.11,sage,rose],[-.7,.82,.24,.11,laurel],
     [-1.06,.43,.62,.14,laurel],[-1.29,.43,.4,.14,box,cream],[-.98,.42,.8,.1,sage,mauve],[-.62,.41,.84,.09,box,rose],[-1.42,.43,.12,.12,laurel],
@@ -923,9 +925,9 @@ function build(){
   for(const [x,y,z,r,ramp,bloom] of planting)shrub(x,y,z,r,ramp,{bloom})
 
   // Ivy keeps to the damp corners.
-  at(.1,0,-.52,.12,()=>at(0,0,0,0,()=>ivy(.15,1.75,.462,.1,.72,3)))
+  at(.1,0,-.52,.12-tau/8,()=>ivy(.1,1.7,.462,.12,.78,3))
   at(-.985,0,-.25,.05,()=>ivy(-.15,.82,.268,.17,.72,4))
-  at(-.1,0,.55,Math.PI/2,()=>ivy(-.0,.37,.424,.17,.72,4))
+  at(-.1,0,.55,Math.PI/2,()=>ivy(0,.37,.424,.17,.72,4))
   for(const [a,w,h,n] of [[.52,.2,.34,4],[1.12,.24,.4,5],[-.6,.14,.22,3],[-1.18,.2,.3,4],[-1.64,.2,.36,4]]){
     const [x,z]=curve(a)
     at(x,0,z,Math.atan2(Math.sin(a)*1.22,Math.cos(a)*1.56),()=>{
@@ -997,17 +999,17 @@ function bake({pos,nor,col,skin}){
     let r=col[i],g=col[i+1],b=col[i+2]
     if(kind===STONE||kind===ROCK){
       const broad=noise(x*1.9+4,y*1.7,z*1.9),fine=noise(x*5.7,y*5.1+9,z*5.7),warm=noise(x*2.9+31,y*2.6,z*2.9)
-      let k=(1+(broad-.5)*.3+(fine-.5)*.18)*(kind===STONE&&up<.4?1.17:1)
+      let k=(1+(broad-.5)*.36+(fine-.5)*.2)*(kind===STONE&&up<.4?1.17:1)
       // Rain draws long, faint runs down from every ledge.
       if(up<.4)k*=1-.2*ease(.52,.86,noise((x+z)*10.5,y*1.15,(x-z)*10.5))
-      r*=k*(1+(warm-.5)*.09);g*=k;b*=k*(1-(warm-.5)*.24)
+      r*=k*(1+(warm-.5)*.12);g*=k;b*=k*(1-(warm-.5)*.34)
       const damp=ease(.5,-.04,y+(fine-.5)*.34)*.62
       r*=mix(1,.7,damp);g*=mix(1,.73,damp);b*=mix(1,.6,damp)
       const growth=(kind===ROCK?ease(.45,.85,up)*ease(.3,.6,fine)*.85:ease(.5,.9,up)*ease(.56,.78,fine)*.5)+damp*ease(.55,.8,broad)*.4
       r=mix(r,moss[0]*k,growth);g=mix(g,moss[1]*k,growth);b=mix(b,moss[2]*k,growth)
     }else if(kind===PAVING){
-      const k=.92+.22*noise(x*5.3,y*4,z*5.3)
-      r*=k;g*=k;b*=k*.97
+      const k=1+.2*noise(x*5.3,y*4,z*5.3)
+      r*=k;g*=k*.985;b*=k*.93
     }else if(kind===SLATE){
       const broad=noise(x*2.1,y*2.4+3,z*2.1),fine=noise(x*4.6+17,y*4.2,z*4.6)
       const k=1+(broad-.5)*.42
@@ -1022,7 +1024,7 @@ function bake({pos,nor,col,skin}){
     }
     // Shade keeps a little violet from the sky rather than falling to black.
     const light=open(i)**(kind===LEAF||kind===SHRUB?.7:1.15)
-    color[i]=r*mix(.36,1,light);color[i+1]=g*mix(.35,1,light);color[i+2]=b*mix(.44,1,light)
+    color[i]=r*mix(.54,1,light);color[i+1]=g*mix(.5,1,light);color[i+2]=b*mix(.56,1,light)
   }
   const result=new T.BufferGeometry()
   result.setAttribute('position',new T.BufferAttribute(position,3))

@@ -141,7 +141,7 @@ export class Valley{
    this.ghosts=new Map()
  }
  resize(w,h,dpr){
-   this.render.setPixelRatio(Math.min(dpr,this.software?1:1.6));this.render.setSize(w,h,false)
+   this.render.setPixelRatio(Math.min(dpr,this.software?1:1.6,Math.sqrt(5100000/(w*h))));this.render.setSize(w,h,false)
    this.ref=null
  }
  init(sim){
@@ -166,12 +166,17 @@ export class Valley{
    const Y=(x,z)=>elevation(x,z,seed)
    const rand=(x,z)=>hash(x,z,seed)
    const far=view.size<45
+   // Cache a scout's surroundings beyond the fog boundary. New discoveries
+   // generally change just the visibility mask, without a shadow-map pass.
+   const scouts=g.heroes.map(h=>({x:h.x,z:h.y}))
+   this.scouts=scouts
+   const prepared=(x,z)=>S.seen[index(x,z)]||scouts.some(h=>(x-h.x)**2+(z-h.z)**2<100)
    function plant(id,x,z,s,v,a,tint=0xffffff){
      F.put(id,x,Y(x,z)-.02,z,a,s,tint,far&&id!=='grass'?v+4:v)
    }
    for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
      const i=index(x,z)
-     if(!inside(x,z)||!S.seen[i])continue
+     if(!inside(x,z)||!prepared(x,z))continue
      let bank=Math.abs(x-river(z,seed))
      const n=S.nodes.get(i),a=rand(x,z),varn=Math.floor(rand(z+12,x)*4)
      if(bank<1.09||S.at.has(i)||g.roads[i])continue
@@ -216,14 +221,14 @@ export class Valley{
     if(isBridge){F.put('bridge',cx,0,z);continue}
     for(let side of [-1,1])for(let t=0;t<7;t++){
       let bz=z+(t-3)*.14,dx=rand(z*15+t,side),ax=river(bz,seed)+side*(.92+rand(t+53,z*side)*.52)
-      if(!S.seen[index(Math.round(ax),Math.round(bz))])continue
+      if(!prepared(Math.round(ax),Math.round(bz)))continue
       const scale=(.16+.83*dx**2)*(z>4.7?1.76:1)
       if(t%3!==1||z>4)plant('rock',ax,bz,scale,t%4,dx*tau)
       if(dx>.38)plant('brush',ax+side*.18,bz,.51+dx*.56,t%4,dx*2)
       if(t%2===0)plant('grass',ax+side*.22,bz,1+dx*1.12,0,dx)
     }
    }
-   for(let p of g.rifts)if(near(p)&&S.seen[index(p.x,p.y)]){
+   for(let p of g.rifts)if(near(p)&&prepared(p.x,p.y)){
      if(p.sealed)plant('gold',p.x,p.y,1.15,2,.41)
      else{
        F.put('rift',p.x,Y(p.x,p.y),p.y,-.18)
@@ -285,7 +290,8 @@ export class Valley{
    if(!dirty&&ref.seen!==g.seen.length){
      for(let j=ref.seen;j<g.seen.length;j++){
        const p=tile(g.seen[j])
-       if(Math.abs(p.x-ref.x)<ref.w/2+2&&Math.abs(p.y-ref.z)<ref.h/2/view.pitch+4){dirty=true;break}
+       if(Math.abs(p.x-ref.x)<ref.w/2+2&&Math.abs(p.y-ref.z)<ref.h/2/view.pitch+4&&
+          !this.scouts.some(h=>(p.x-h.x)**2+(p.y-h.z)**2<100)){dirty=true;break}
      }
      ref.seen=g.seen.length
    }
@@ -332,20 +338,23 @@ export class Valley{
     }
    }
    for(let worker of g.workers){
+     const at=view.position(worker)
      const prev=tile(worker.path[worker.step-1]),next=tile(worker.path[worker.step])
      let a=Math.atan2(next.x-prev.x,next.y-prev.y)
      const cargo=worker.cargo||{}
      let id=worker.mode==='walk'?(worker.back||worker.type==='build'?cargo.wood?'u0':cargo.stone||cargo.ironore?'ore':'sack':'villager'):worker.mode==='cart'?'u11':worker.mode
-     put(id==='sky'?'movingSky':id==='golem'?'movingGolem':id,worker.x,worker.y,a,1,frame(worker.num||0),id==='sky'?1.55:0)
-     if(id==='u11')put('villager',worker.x+.54*Math.sin(a),worker.y+.54*Math.cos(a),a,1,frame(0))
+     put(id==='sky'?'movingSky':id==='golem'?'movingGolem':id,at.x,at.y,a,1,frame(worker.num||0),id==='sky'?1.55:0)
+     if(id==='u11')put('villager',at.x+.54*Math.sin(a),at.y+.54*Math.cos(a),a,1,frame(0))
    }
    for(let h of g.heroes){
-     let dx=h.tx-h.x,dz=h.ty-h.y,motion=Math.hypot(dx,dz)>.03
-     put(heroes[h.id].art,h.x,h.y,motion?Math.atan2(dx,dz):.45,1,motion?frame(0):0)
+     const at=view.position(h)
+     let dx=h.tx-at.x,dz=h.ty-at.y,motion=Math.hypot(dx,dz)>.03
+     put(heroes[h.id].art,at.x,at.y,motion?Math.atan2(dx,dz):.45,1,motion?frame(0):0)
    }
    for(let m of g.monsters){
-     let a=Math.atan2(-m.x,-m.y)
-     put('u'+(m.kind+4),m.x,m.y,a,1,m.freeze>0?0:frame(m.num,m.slow>0?.6:1),m.kind===4?.66+Math.sin(time*4)*.1:0,m.freeze>0?0x83dbff:0xffffff)
+     const at=view.position(m),dx=m.x-at.fromX,dz=m.y-at.fromY
+     let a=dx*dx+dz*dz>1e-7?Math.atan2(dx,dz):Math.atan2(-m.x,-m.y)
+     put('u'+(m.kind+4),at.x,at.y,a,1,m.freeze>0?0:frame(m.num,m.slow>0?.6:1),m.kind===4?.66+Math.sin(time*4)*.1:0,m.freeze>0?0x83dbff:0xffffff)
    }
    this.moving.apply()
    this.preview(ui,cursor)

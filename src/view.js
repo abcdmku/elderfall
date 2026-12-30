@@ -38,6 +38,24 @@ const fogMap=sim=>{
  return out
 }
 export class View{
+ // Simulation ticks at 20 Hz. Interpolate the last completed step in render
+ // space, keeping input, damage, deliveries and save data authoritative.
+ previous=new WeakMap()
+ beforeStep(){
+   const g=this.sim.g
+   for(const list of [g.heroes,g.workers,g.monsters,g.shots])for(const o of list){
+     let p=this.previous.get(o)
+     if(!p){p={};this.previous.set(o,p)}
+     p.fromX=o.x;p.fromY=o.y
+   }
+ }
+ position(o){
+   const p=this.previous.get(o)
+   if(!p||Math.abs(o.x-p.fromX)>1.5||Math.abs(o.y-p.fromY)>1.5)return o
+   p.x=p.fromX+(o.x-p.fromX)*this.alpha
+   p.y=p.fromY+(o.y-p.fromY)*this.alpha
+   return p
+ }
  constructor(el,mini,sim){
    this.el=el;this.mini=mini;this.sim=sim
    this.x=this.y=0;this.z=1;this.keys=new Set()
@@ -85,7 +103,9 @@ export class View{
     const score=o.y+(data.h||data.m?.kind===4?1:0)
     if(score>fore){candidate=data;fore=score}
    }
-   for(let q of this.valley.picks||[])test(q.data,q.o,q.height,q.width)
+   for(let q of this.valley.picks||[]){
+     if(q.data.b||S.seen[index(q.o.x,q.o.y)])test(q.data,q.o,q.height,q.width)
+   }
    for(let h of S.g.heroes)test({kind:'hero',h},h,.83,.55)
    for(let m of S.g.monsters)if(m.hp>0)test({kind:'foe',m},m,m.boss?1.92:m.kind===4?1.3:.75,.58)
    if(candidate)return candidate
@@ -110,6 +130,7 @@ export class View{
    }
   }
   for(let p of this.valley.fissures){
+    if(!S.seen[index(p.x,p.y)])continue
     const [x,y]=this.ground(p.x,p.y,.62)
     haze(c,x,y,s*.8,'#a64aa84d')
     for(let i=0;i<19;i++){
@@ -121,7 +142,7 @@ export class View{
   }
   for(const b of g.builds){
     if(b.off||b.plan||!b.ok)continue
-    const ch=b.id==='nexus'?[-.46,2.41,-.01]:b.id==='house'?[-.18,1.18,-.16]:b.id==='smelt'||b.id==='forge'?[0,1,0]:null
+    const ch=b.id==='nexus'?[1.24,2.59,-.21]:b.id==='house'?[-.18,1.18,-.16]:b.id==='smelt'||b.id==='forge'?[0,1,0]:null
     if(ch){
       const [x,y]=this.ground(b.x+ch[0],b.y+ch[2],ch[1])
       if(x< -80||x>this.w+80||y< -40||y>this.h+90)continue
@@ -146,7 +167,8 @@ export class View{
    const p=points.map(o=>this.ground(o.x,o.y))
    stroke(c,p,'#14201e77',4);stroke(c,p,color,2.2,[4,6],-t*15)
  }
- draw(time,ui){
+ draw(time,ui,alpha=1){
+  this.alpha=alpha
   const S=this.sim,g=S.g,vs=this.valley,s=this.size,h=this.dy,c=this.el.getContext('2d')
   const d=B[ui.tool]
   let o=null,point=ui.cursor&&this.point(ui.cursor.x,ui.cursor.y)
@@ -207,12 +229,15 @@ export class View{
     }
   }
   for(let m of g.monsters){
-    let [x,y]=this.ground(m.x,m.y,m.boss?1.85:m.kind===4?1.24:.76),w=m.boss?58:22
+    const at=this.position(m)
+    let [x,y]=this.ground(at.x,at.y,m.boss?1.85:m.kind===4?1.24:.76),w=m.boss?58:22
+    if(x< -35||x>this.w+35||y<0||y>this.h)continue
     c.fillStyle='#271c1b';c.fillRect(x-w/2-1,y-1,w+2,5);c.fillStyle='#cf6255';c.fillRect(x-w/2,y,w*Math.max(0,m.hp)/m.max,3)
   }
   for(let shot of g.shots){
     if(shot.delay>0)continue
-    let [x,y]=this.ground(shot.x,shot.y,.57),color=shot.enemy?'#ed6e7d':shot.magic?'#83edff':'#ffdf84'
+    const at=this.position(shot)
+    let [x,y]=this.ground(at.x,at.y,.57),color=shot.enemy?'#ed6e7d':shot.magic?'#83edff':'#ffdf84'
     if(x< -20||x>this.w+20||y< -20||y>this.h+20)continue
     let a=Math.atan2(shot.ty-shot.y,shot.tx-shot.x)
     stroke(c,[[x,y],[x-14*Math.cos(a),y-14*Math.sin(a)]],color,2)
