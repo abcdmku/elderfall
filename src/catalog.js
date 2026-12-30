@@ -44,6 +44,17 @@ addTech('court',4,'Royal council','Build citadels. Unlock skilled citizens and i
 biomes.forEach((b,i)=>addTech('bio'+i,5,b[5],b[6]+' · Requires a claim in '+b[0]+'.',25,{[b[2]]:2,food:10}))
 
 export const B={},tabs=['Gather','Kingdom','Defense','Mana','Industry','Logistics']
+export const startingBuildings={nexus:[0,0],house:[-3,-1],well:[-2,3],store:[3,-2],farm:[3,3]}
+// The founding estate has larger lots than the outlying single-tile plots.
+// Allow eaves and plants to overhang without resizing neighbouring yards.
+const lotScale={farm:.6,store:.72,lumber:.72,quarry:.72,mine:.72,
+ arrow:.8,watch:.8,citadel:.76,tree:.8,well:.83}
+export function buildingScale(id,x,y){
+ const lot=startingBuildings[id],d=B[id]
+ if(lot&&lot[0]===x&&lot[1]===y)return id==='farm'?1.12:1
+ if(id==='nexus'||id==='gate'||d.line||d.trap||id==='claim')return 1
+ return lotScale[id]??(d.damage||d.source ? .89 : .78)
+}
 export const tabIcons=['axe','castle-turret','shield-chevron','lightning','gear-six','package']
 function add(id,tab,name,art,cost,desc,props={}) {
  B[id]={id,tab,name,art,cost,desc,hp:320,size:1.38,...props}

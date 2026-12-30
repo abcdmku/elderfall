@@ -7,6 +7,23 @@
 <meta name="description" content="Build a riverside kingdom. Haul supplies, defend the crossings, and reclaim the continent in Elderfall.">
 <title>Elderfall</title>
 <link rel="icon" href="data:,">
+<link rel="preload" href="assets/arrival.webp" as="image" fetchpriority="high">
+<link rel="preload" href="assets/cinzel-600.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  #loading{position:fixed;inset:0;z-index:30;background:#b6cacc;color:#182f2d;text-align:center;overflow:hidden;touch-action:none}
+  #loading>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  #loading h1{position:absolute;top:14%;left:50%;transform:translate(-50%,-50%);margin:0;font:600 min(12.6vw,10.5dvh,104px)/1 Cinzel,Georgia,serif;letter-spacing:.05em;text-transform:uppercase;text-shadow:0 1px 2px #ffefd7}
+  #loading footer{position:absolute;bottom:max(5%,env(safe-area-inset-bottom));left:50%;width:min(62%,290px);transform:translateX(-50%);font:600 16px/1.4 'Source Sans 3',sans-serif;color:#fff5de;text-shadow:0 1px 3px #091915,0 1px 8px #091915}
+  #loading .track{margin-top:10px;height:3px;overflow:hidden;background:#0b1c1bb8;box-shadow:0 0 0 1px #edd59255}
+  #loading .track i{display:block;height:100%;width:100%;background:#ffdc95;transform:scaleX(.12);transform-origin:left;transition:transform .15s ease}
+  #loading .track i:after{content:'';display:block;height:100%;background:#fff6d9;animation:shine 1.5s ease-in-out infinite}
+  @keyframes shine{0%,100%{opacity:.08}50%{opacity:.8}}
+  @media(prefers-reduced-motion:reduce){#loading .track i:after{animation:none}}
+  @media(min-aspect-ratio:2/1){#loading h1{top:11%}#loading>img{object-position:center 33%}}
+  #failure{position:absolute;bottom:7%;left:50%;transform:translateX(-50%);width:min(90%,400px);padding:16px;background:#112120;color:#ffefd2}
+  #retry{display:block;margin:10px auto 0;background:#ffdc95;color:#182f2d;font-weight:600;padding:9px 24px}
+  #loading~#hud{visibility:hidden}
+</style>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="header.css">
 <link rel="stylesheet" href="panels.css">
@@ -18,6 +35,12 @@
 <link rel="modulepreload" href="./src/game.js">
 </head>
 <body>
+<div id="loading">
+ <img src="assets/arrival.webp" alt="" fetchpriority="high">
+ <h1>Elderfall</h1>
+ <footer role="status"><span id="stage">Loading the realm</span><div class="track"><i></i></div></footer>
+ <div id="failure" role="alert" hidden><span></span><button id="retry" type="button">Try again</button></div>
+</div>
 <canvas id="landscape" aria-hidden="true"></canvas>
 <canvas id="world" aria-label="Elderfall world map"></canvas>
 <div id="hud">
@@ -28,10 +51,6 @@
  </header>
  <section id="objective" aria-label="Campaign objective"></section>
  <section id="waves"></section>
- <div id="atlas">
-  <canvas id="mini" aria-label="Continent map"></canvas>
-  <div id="zoom"></div>
- </div>
  <aside id="inspect" class="panel" hidden></aside>
  <div id="build">
   <div id="choices" hidden></div>
@@ -44,6 +63,26 @@
 <div id="veil" hidden><section id="dialog" role="dialog" aria-modal="true" class="panel"><button id="dismiss" data-cmd="close" aria-label="Close"></button><div id="content"></div></section></div>
 <div id="notifications" aria-live="polite"></div>
 <div id="tooltip" class="panel" hidden></div>
-<p id="failure" role="alert" hidden>Could not load the realm. Enable WebGL 2 and reload.</p>
-<script type="module" src="src/main.js"></script>
+<script type="module">
+ const screen=document.getElementById('loading')
+ const failure=document.getElementById('failure')
+ document.getElementById('retry').onclick=()=>location.reload()
+ function fail(reason){
+   screen.querySelector('footer').hidden=true
+   failure.querySelector('span').textContent=reason
+   failure.hidden=false
+ }
+ try{
+   const {start}=await import('./src/main.js')
+   await start((label,value)=>{
+     document.getElementById('stage').textContent=label
+     screen.querySelector('i').style.transform='scaleX('+value+')'
+     return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+   })
+   screen.remove()
+ }catch(error){
+   console.error(error)
+   fail(/WebGL/i.test(error.message)?'Elderfall needs WebGL 2. Check hardware acceleration in your browser.':'The realm could not load. Check your connection and try again.')
+ }
+</script>
 </body></html>

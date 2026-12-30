@@ -11,16 +11,19 @@ const text = message => '<p>'+message+'</p>'
 const warn = message => message ? '<p class="ix-warn">'+message+'</p>' : ''
 const row = (label,value) => '<div class="ix-row"><span>'+label+'</span><strong>'+value+'</strong></div>'
 const group = html => '<div class="ix-group">'+html+'</div>'
+const attr = value => value.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const button = (cmd,label,style='',locked=false,description='') =>
   '<button class="'+style+'" data-cmd="i:'+cmd+'"'+(locked?' disabled':'')+
-  (description?' aria-label="'+description+'" title="'+description+'"':'')+'>'+label+'</button>'
+  (description?' aria-label="'+attr(description)+'" title="'+attr(description)+'"':'')+'>'+label+'</button>'
 const close = '<button class="ix-close" aria-label="Close inspector" data-cmd="i:close">×</button>'
 const head = (art,title,sub) =>
   '<header>'+symbol(art)+'<div><h3>'+title+'</h3><div class="ix-status">'+sub+'</div></div>'+close+'</header>'
 const meter = (label,value,total,kind='') =>
   row(label,Math.ceil(value)+' / '+total)+'<div class="ix-meter '+kind+'"><div style="width:'+
     Math.max(0,Math.min(value/total*100,100))+'%"></div></div>'
-const amount = obj => Object.keys(obj).filter(k=>obj[k]>0 && names[k]).map(k=>symbol(k)+Number(obj[k])+' '+names[k]).join(' · ')
+const amountText = obj => Object.entries(obj).map(([k,n])=>n+' '+names[k]).join(', ')
+const amount = obj => Object.keys(obj).filter(k=>obj[k]>0 && names[k]).map(k=>
+  '<span class="ix-goods">'+symbol(k)+'<span>'+Number(obj[k])+' '+names[k]+'</span></span>').join(' ')
 const maxHealth = b => B[b.id].hp*b.level
 const repairCost = b => Math.ceil((maxHealth(b)-b.hp)/25)
 const claimed = (sim,p) => sim.claim[index(p.x,p.y)]===1
@@ -63,12 +66,18 @@ function production(sim,b,d){
   const output={[key]:sim.yieldOf(b)}
   if(d.extra)output[d.extra]=g.tech.bio0?6:3
   const seconds=cycle(sim,b,d,b.level)
-  let html=(d.input ? row('Uses',amount(d.input)) : '')+
-    row(seconds?'Every '+seconds+'s':'Yield',amount(output))+
-    '<div class="ix-meter ix-cyan"><div style="width:'+Math.min(100,100*b.progress/d.sec)+'%"></div></div>'
-  if(d.input)html+=row('On site',amount(b.store)||'None')+row('In storage',g.stock[key]+' '+names[key])+stockControl(sim,b,d)
-  html+=row('For pickup',amount(b.out)||'None')
-  return html+(sim.required>g.people ? warn('Worker shortage slows production.'):'')
+  const interval=seconds?two(seconds)+'s':'Paused'
+  const inputs=d.input?'<div>'+amount(d.input)+'</div>':''
+  const recipe='<div class="ix-recipe">'+inputs+'<div class="ix-time">'+
+    (d.input?'<span aria-hidden="true">→</span>'+interval:seconds?'Every '+interval:'Paused')+'</div><div>'+amount(output)+'</div></div>'
+  const progress='<div class="ix-meter ix-cyan"><div style="width:'+Math.min(100,100*b.progress/d.sec)+'%"></div></div>'
+  const material=(obj)=>Object.keys(obj).filter(k=>obj[k]>=0&&names[k]).map(k=>
+    '<span title="'+names[k]+'" aria-label="'+obj[k]+' '+names[k]+'">'+symbol(k)+obj[k]+'</span>').join('')||'—'
+  const total=(label,goods)=>'<span>'+label+'<b>'+material(goods)+'</b></span>'
+  const status='<div class="ix-bins">'+(d.input?total('On site',b.store):'')+total('For pickup',b.out)+
+    total('In storage',Object.fromEntries(Object.keys(output).map(k=>[k,g.stock[k]])))+'</div>'
+  return recipe+progress+status+(d.input?stockControl(sim,b,d):'')+
+    (sim.required>g.people?warn('Worker shortage slows production.'):'')
 }
 
 function damage(sim,b,d,level,hero=false){
@@ -101,10 +110,10 @@ function delivery(g,b,type){
 
 function upgrade(sim,b,d){
   const g=sim.g,lv=b.level,next=lv+1,cost=sim.upgradeCost(b)
-  const compare=(label,stat)=>row(label,stat(lv)+' → <em>'+stat(next)+'</em>')
-  let gains=compare('Max health',level=>d.hp*level)
+  const compare=(label,stat)=>'<span>'+label+' <em>'+stat(next)+'</em></span>'
+  let gains=compare('Health',level=>d.hp*level)
   if(d.out){
-    if(cycle(sim,b,d,lv))gains+=compare('Cycle time',level=>cycle(sim,b,d,level)+'s')
+    if(cycle(sim,b,d,lv))gains+=compare('Cycle',level=>cycle(sim,b,d,level)+'s')
     else gains+=compare('Base speed',level=>100+60*(level-1)+'%')
   }
   if(d.damage)gains+=compare('Damage',level=>damage(sim,b,d,level))
@@ -113,9 +122,9 @@ function upgrade(sim,b,d){
   if(d.storage)gains+=compare('Storage',level=>d.storage*level*(g.tech.trade?2:1))
   const missing=Object.keys(cost).filter(k=>g.stock[k]<cost[k]).map(k=>(cost[k]-g.stock[k])+' '+names[k])
   const control=b.upgrading ? delivery(g,b,'upgrade') :
-    button('upgrade','Upgrade to '+next+price(g.stock,cost),'primary ix-upgrade',!!missing.length,
-      'Upgrade to level '+next+' for '+amount(cost))+(missing.length?warn('Need '+missing.join(' · ')):'')
-  return '<div class="ix-next">'+gains+control+'</div>'
+    button('upgrade','<span>Upgrade to '+next+'</span>'+price(g.stock,cost),'primary ix-upgrade',!!missing.length,
+      'Upgrade to level '+next+' for '+amountText(cost))+(missing.length?warn('Need '+missing.join(' · ')):'')
+  return '<div class="ix-next"><div class="ix-gains">Level '+next+gains+'</div>'+control+'</div>'
 }
 
 function buildingStatus(sim,b,d){
@@ -152,7 +161,10 @@ function structure(sim,b){
     return html+delivery(g,b,'build')+
       row('Materials',amount(d.cost))+button('salvage','Cancel construction','ix-danger')
   }
-  html+=meter('Health',b.hp,maxHealth(b),b.hp<maxHealth(b)/3?'ix-low':'')
+  const hp=maxHealth(b)
+  const power=d.power?'<span>'+symbol('mana')+d.power+' mana</span>':''
+  html+='<div class="ix-vitals"><span>Health <b>'+Math.ceil(b.hp)+' / '+hp+'</b></span>'+power+'</div>'
+  if(b.hp<hp)html+='<div class="ix-meter '+(b.hp<hp/3?'ix-low':'')+'"><div style="width:'+Math.max(0,100*b.hp/hp)+'%"></div></div>'
   if(b.hp<maxHealth(b) && !b.repairing && !b.upgrading){
     const cost={stone:repairCost(b)}
     html+=button('repair','Repair'+price(g.stock,cost),'',!contains(g.stock,cost))
@@ -168,7 +180,6 @@ function structure(sim,b){
   if(d.crews)html+=row('Porter crews','+'+d.crews)
   if(d.link)html+=row('Grid reach',tiles(d.link))
   if(d.source)html+=row('Base generation','+'+d.source*b.level*(b.id==='well' && g.tech.bio2?1.5:1)+' mana')
-  if(d.power)html+=row('Power needed',d.power+' mana')
   if(d.reserve)html+=meter('Charge',b.charge,d.reserve,'ix-cyan')
   if(b.repairing)html+=delivery(g,b,'repair')
   else if(b.level<3)html+=upgrade(sim,b,d)

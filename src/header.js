@@ -38,7 +38,7 @@ function resources(sim,button,html){
  }
 }
 
-export function drawHeader(sim,ui,view,speed,button,html,glyph){
+export function drawHeader(sim,ui,speed,button,html,glyph){
  const g=sim.g,step=campaignStep(sim)
  const crest=$('crest')
  if(!crest.querySelector('svg')){
@@ -70,6 +70,5 @@ export function drawHeader(sim,ui,view,speed,button,html,glyph){
    const interval=g.wave?Math.max(55,98-g.wave):150
    countdown.parentElement.style.setProperty('--remaining',active?'100%':Math.min(100,100*g.wait/interval)+'%')
  }
- $('mini').title=biomes[sim.region(view.x,view.y)][0]
  return step
 }

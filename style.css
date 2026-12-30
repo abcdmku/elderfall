@@ -22,18 +22,13 @@ h1,h2,h3,h4{font-family:var(--serif);font-weight:normal;margin:0}
 .miniature.structure{background-image:url(assets/structures.webp);background-size:900% 800%}
 .miniature.portrait{background-image:url(assets/company.webp);background-size:400% 400%}
 
-:root{--dock:min(54vw,840px);--model:clamp(52px,5.6vw,86px);--map:clamp(120px,11.7vw,196px)}
-#atlas{bottom:9px;right:var(--edge);width:var(--map);border:1px solid #dccb9b97;box-shadow:0 2px 8px #06171480}
-#mini{display:block;width:100%;aspect-ratio:504/372;cursor:crosshair;touch-action:none}
-#zoom{position:absolute;right:100%;display:grid;bottom:0;margin-right:7px}
-#zoom button{display:grid;place-items:center;width:30px;height:31px;font:600 21px/1 "Source Sans 3"}
-#inspect{left:var(--edge);width:268px;max-height:calc(100dvh - var(--height) - 155px);overflow:auto;top:calc(var(--height) + 9px);padding:14px;touch-action:pan-y}
+:root{--dock:min(54vw,840px);--model:clamp(52px,5.6vw,86px)}
 
 /* A shared rail isolates the miniatures from similarly coloured roofs and trees. */
 #hud:before{content:"";position:absolute;inset:auto 0 0;height:calc(44px + var(--model));background:#112120f5;border-top:1px solid #b4a577a1;pointer-events:auto}
 #hud:has(#choices:not([hidden])):before{height:calc(86px + var(--model))}
-:is(#build,#rail,#spells,#zoom,#hint) button{color:#f9f2df;text-shadow:0 1px 2px #070f0c,0 1px 5px #09120e,0 2px 8px #081813}
-:is(#build,#rail,#spells,#zoom,#hint) button:is(:hover,:focus-visible,.on,.chosen,.studying,.next){color:#ffda89;background-color:transparent}
+:is(#build,#rail,#spells,#hint) button{color:#f9f2df;text-shadow:0 1px 2px #070f0c,0 1px 5px #09120e,0 2px 8px #081813}
+:is(#build,#rail,#spells,#hint) button:is(:hover,:focus-visible,.on,.chosen,.studying,.next){color:#ffda89;background-color:transparent}
 #build{bottom:0;left:50%;transform:translateX(-50%);width:var(--dock)}
 #tabs,#choices{display:flex;align-items:stretch}
 #tabs button,.option{position:relative;display:flex;flex:none;align-items:center;flex-direction:column;justify-content:flex-end;gap:4px}
@@ -47,10 +42,10 @@ h1,h2,h3,h4{font-family:var(--serif);font-weight:normal;margin:0}
 .option.short .structure{filter:drop-shadow(0 3px 2px #0b150da8) saturate(.48) brightness(.85)!important}
 #choices:not([hidden])+#tabs button{padding:13px 0 15px;font:700 clamp(12px,1.04vw,16px)/1.2 'Source Sans 3';letter-spacing:.04em;text-transform:uppercase;color:#d1cebb}
 #choices:not([hidden])+#tabs button:is(.on,:hover){color:#ffdf9a;background:#edc57e19}
-#rail,#spells{display:flex;align-items:center;left:var(--edge);gap:clamp(8px,1.3vw,22px)}
-#rail{bottom:8px}
+#rail,#spells{display:flex;align-items:center;gap:clamp(8px,1.3vw,22px);bottom:0;height:calc(44px + var(--model))}
+#rail{left:var(--edge)}
 #rail button{font:clamp(14px,1.16vw,19px)/35px var(--serif)}
-#spells{bottom:max(45px,calc(12px + var(--model) * .53))}
+#spells{right:var(--edge)}
 #spells button{position:relative;display:flex;align-items:end}
 #spells svg{width:40px;height:40px;filter:drop-shadow(1px 2px 3px #081412be)}
 #spells small{font-size:13px;font-weight:600;margin-left:-4px}
@@ -66,13 +61,18 @@ h1,h2,h3,h4{font-family:var(--serif);font-weight:normal;margin:0}
 #tooltip strong{color:#c5d6a6}
 .error{color:#ffad91!important}
 #veil{display:grid;place-items:center;background:#09171199;backdrop-filter:blur(4px);touch-action:auto}
-#failure{position:fixed;inset:40% 0 auto;text-align:center;color:var(--ivory);background:var(--ink);padding:22px}
 #dialog{position:relative;width:min(800px,94vw);padding:26px;max-height:88dvh;overflow:auto}
-#dialog.narrow{width:min(425px,94vw)}
-#dismiss{position:absolute;right:14px;top:14px;color:var(--gold);display:grid;place-items:center;width:30px;height:30px;border-radius:4px;z-index:3}
+#dialog.narrow{width:min(425px,94vw);background:#112320;border:1px solid #516457;border-radius:8px}
+#mini{display:block;width:min(100%,max(272px,81dvh));aspect-ratio:504/372;cursor:crosshair;touch-action:manipulation;border:1px solid #93825f;margin:6px auto 0}
+#dismiss{position:absolute;right:14px;top:14px;color:var(--gold);display:grid;place-items:center;width:38px;height:38px;font:25px/1 Georgia,serif;border-radius:4px;z-index:3}
 .primary,.menu button{background:#d3ae70;color:#16241e;font-weight:700;padding:9px 13px;border-radius:4px;border:1px solid transparent}
 .primary:hover:not(:disabled),.menu button.primary:hover{background:#efd09a;color:#16241e}
-.menu p{color:#d5d6c7;line-height:1.4}
+.menu p{color:#c5d0c5;line-height:1.4}
+.menu button{min-height:42px}
+.menu .line span{font-size:16px;font-weight:600}
+.menu small{font-weight:400}
+.menu .line button{min-width:58px}
+.menu .line:has(svg) button{min-width:0;flex:1;white-space:nowrap;padding:7px 3px}
 .menu h2{margin-bottom:14px;font-size:24px}
 .menu button:not(.primary){background:#233b32;color:#e6d9b8;border-color:#be955844}
 .menu .line{display:flex;align-items:center;gap:7px;margin-top:9px}
@@ -88,7 +88,7 @@ h1,h2,h3,h4{font-family:var(--serif);font-weight:normal;margin:0}
 #hint.placing small{display:block;line-height:1.2;font-size:15px;margin:5px 0 9px;color:#f3f0dc}
 .price{display:inline-flex;align-items:center;gap:4px;color:#f6dfa9;font-weight:600;white-space:nowrap;margin-right:10px}
 .price .goods{width:24px;height:24px;filter:drop-shadow(0 1px 2px #101b1c8a)}
-#hud:has(.placing) :is(#rail,#spells){display:none}
+#hud:has(.placing) #rail{display:none}
 @media(max-width:1099px){
  :root{--gap:10px;--dock:55vw}
  #rail{gap:12px}#rail button{font-size:14px}
@@ -98,12 +98,10 @@ h1,h2,h3,h4{font-family:var(--serif);font-weight:normal;margin:0}
  .price .goods{width:20px;height:20px}
 }
 @media(max-width:890px){
- :root{--dock:57vw;--map:102px;--edge:9px}
+ :root{--dock:57vw}
  #tabs button{font-size:13px}
  #rail{gap:9px}#rail button{font-size:13px}
  #spells{gap:8px}
- #zoom{margin-right:1px}
- #zoom button{width:25px}
  #choices .option{width:94px}
  #choices:not([hidden])+#tabs button{font-size:11px;letter-spacing:0}
  #hint.placing{font-size:13px}
@@ -111,8 +109,7 @@ h1,h2,h3,h4{font-family:var(--serif);font-weight:normal;margin:0}
  #hint.placing button{margin:0}
 }
 @media(max-width:760px) and (min-height:531px),(max-width:649px){
- :root{--dock:100%;--model:clamp(44px,12.5vw,58px);--map:clamp(86px,23vw,116px);--gap:8px}
- #atlas{bottom:calc(89px + var(--model))}
+ :root{--dock:100%;--model:clamp(44px,12.5vw,58px)}
  #hud:before{height:calc(80px + var(--model));background:#112120}
  #hud:has(#choices:not([hidden])):before{height:calc(82px + var(--model))}
  #rail,#spells{bottom:calc(38px + var(--model));height:42px;gap:clamp(9px,3.7vw,24px)}
@@ -121,12 +118,11 @@ h1,h2,h3,h4{font-family:var(--serif);font-weight:normal;margin:0}
  #spells button{min-width:36px;height:40px;align-items:center;justify-content:center}
  #spells svg{width:29px;height:29px}
  #spells small{display:none}
- #zoom button{background:#112120}
  #tabs{border-top:1px solid #c7b67d44}
- #hud:has(#inspect:not([hidden])):before{height:calc(34px + var(--model))}
+ #hud:has(#inspect:not([hidden])):before,#hud:has(#inspect:not([hidden])) :is(#build,#hint){display:none}
  #tabs button{font-size:clamp(11px,3.5vw,15px);padding:3px 0 10px}
  #choices:not([hidden])+#tabs button{font-size:clamp(9px,2.7vw,13px);padding-block:13px;text-transform:none}
- #hud:has(#choices:not([hidden])) :is(#spells,#rail,#atlas){display:none}
+ #hud:has(#choices:not([hidden])) :is(#spells,#rail){display:none}
  #choices .option{width:clamp(85px,23vw,104px);font-size:14px;min-height:82px}
  #hint,#hint.placing{width:max-content;left:50%;max-width:95%;transform:translateX(-50%);font-size:14px;background:#112120;bottom:calc(var(--model) + 92px);padding:6px 10px}
  #hint.placing small{display:inline;margin-left:8px}
@@ -134,16 +130,13 @@ h1,h2,h3,h4{font-family:var(--serif);font-weight:normal;margin:0}
  #hint.placing .prices{margin-top:3px}
  #hint.placing b{font-size:17px}
  #hint.placing button{min-height:32px}
- #inspect{max-height:calc(100dvh - var(--height) - var(--model) - 53px)}
- #hud:has(#inspect:not([hidden])) :is(#rail,#spells,#atlas){display:none}
+ #hud:has(#inspect:not([hidden])) :is(#rail,#spells){display:none}
  #notifications{top:calc(var(--height) + 5px);font-size:14px}
  #dialog{padding:17px}
 }
 @media(max-height:530px){
- :root{--model:38px;--gap:5px;--map:78px}
- #inspect{top:var(--height);max-height:calc(100dvh - var(--height) - 70px)}
+ :root{--model:38px;--gap:5px}
  #hud:has(#inspect:not([hidden])) :is(#rail,#spells){display:none}
- #zoom{display:none}
  #tabs button{padding:1px 0 7px}
  #choices:not([hidden])+#tabs button{padding:8px 0}
  #choices .option{padding:4px 2px 6px;min-height:unset}
@@ -152,13 +145,13 @@ h1,h2,h3,h4{font-family:var(--serif);font-weight:normal;margin:0}
  #hint.placing .price{font-size:12px}
  #hint.placing .price .miniature{width:17px;height:17px}
  #hud:before{height:75px}
+ #rail,#spells{height:75px}
  #hud:has(#choices:not([hidden])):before{height:calc(var(--model) + 60px)}
  #spells svg{width:27px;height:27px}
- #rail{bottom:4px}
 }
 @media(max-height:530px) and (max-width:649px){
  #hint,#hint.placing{bottom:110px}
- #rail{bottom:calc(38px + var(--model))}
+ #rail,#spells{height:42px}
  #hud:has(#choices:not([hidden])):before{height:calc(var(--model) + 64px)}
  #hud:before{height:calc(80px + var(--model))}
 }
@@ -166,13 +159,11 @@ h1,h2,h3,h4{font-family:var(--serif);font-weight:normal;margin:0}
  :root{--dock:54vw}
  #rail{gap:8px}
  #rail button{font-size:12px}
- #spells{bottom:39px}
  #tabs button{font-size:12px}
  #tabs button span:last-child{letter-spacing:0}
  #choices:not([hidden])+#tabs button{font-size:11px;text-transform:none}
  #choices .option{width:85px;font-size:13px}
  #hud:has(#choices:not([hidden])):before{height:106px}
- #hud:has(.placing) #atlas{display:none}
  #hint.placing{left:5px;width:calc((100% - var(--dock)) / 2 - 6px)}
  #hint.placing b{font-size:15px}
  #hint.placing button{min-width:19px}

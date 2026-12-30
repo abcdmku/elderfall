@@ -1,4 +1,4 @@
-import {B,names,tech,biomes,heroes,spells,weather,foes} from './catalog.js'
+import {B,names,tech,biomes,heroes,spells,weather,foes,startingBuildings} from './catalog.js'
 import {W,R,index,inside,dist,generate,clamp,hash} from './world.js'
 import {lanes,access,speedAt,threshold,legacyDelivery,homeward,obstructed,upgradeSeconds} from './freight.js'
 import {attackField,preview} from './approach.js'
@@ -18,6 +18,7 @@ export const quests=[
  ['Reclamation','Seal all eight portals',g=>g.rifts.every(p=>p.sealed)],['Elderfall','Restore the continent',g=>g.won]
 ]
 export const spawnInfo=w=>w%50===0?'Catastrophe':w%25===0?'Regional titan':w%10===0?'Siege captain':'Invasion'
+const scouts=[{time:4.4,x:3.55,y:0},{time:5.6,x:4,y:0}]
 export class Game{
  constructor(save,seed=(Math.random()*2**30)|0,legacy={}){
   this.events=[]
@@ -37,7 +38,7 @@ export class Game{
     if(n)n.available=t
   }
   if(!save){
-    for(let [id,x,y] of [['nexus',0,0],['house',-3,-1],['well',-2,3],['store',3,-2],['farm',3,3]]){
+    for(const [id,[x,y]] of Object.entries(startingBuildings)){
       let b=this.create(id,x,y);b.plan=false
       if(id==='farm')b.progress=5
     }
@@ -586,11 +587,20 @@ export class Game{
   const g=this.g,s=spells[id],point={x,y}
   if(!s||g.lost||g.won||g.spell[id]>0||g.mana<s[2]||!inside(Math.round(x),Math.round(y))||!this.seen[index(Math.round(x),Math.round(y))])return false
   g.mana-=s[2];g.spell[id]=s[3]*(g.tech.ritual?.5:1)
-  this.fx.push({x,y,k:['fire','ice','heal'][id],ttl:.65})
-  if(id===2){for(let b of g.builds)if(dist(b,point)<=4)b.hp=Math.min(B[b.id].hp*b.level,b.hp+360)}
-  else for(let m of g.monsters)if(dist(m,point)<=(id===0?3:4)){
-    if(id===0)m.hp-=160+5*g.wave
-    else m.freeze=8
+  if(id===0){
+    // Keep a falling fireball in the save until it actually hits.
+    g.fireball={x,y,at:g.time+.25,damage:160+5*g.wave}
+  }else if(id===1){
+    this.fx.push({x,y,k:'ice',duration:1.85,ttl:1.85})
+    for(const m of g.monsters)if(dist(m,point)<=4)m.freeze=8
+  }else{
+    const targets=[]
+    for(const b of g.builds)if(dist(b,point)<=4){
+      const limit=B[b.id].hp*b.level
+      if(b.hp<limit&&targets.length<10)targets.push({x:b.x,y:b.y,num:b.num})
+      b.hp=Math.min(limit,b.hp+360)
+    }
+    this.fx.push({x,y,k:'heal',duration:2.25,ttl:2.25,targets})
   }
   return true
  }
@@ -616,12 +626,15 @@ export class Game{
    }
    this.say(spawnInfo(w)+' · Wave '+w+(catastrophe?' · All open portals and a mana storm!':' from the '+biomes[p.b][0]),'attack')
  }
- spawn({kind,b,boss,hunt,patrol}){
+ spawn({kind,b,boss,hunt,patrol,entry}){
   const g=this.g,p=g.rifts[b],w=g.wave
   let hp=(34+w*5+w*w*.31)*[1,.85,1.2,3.4,.7,1.4,hunt?14:w%25===0?24:10][kind]
   let t=g.uid++,a=hash(t,23,g.seed)*6.28
   let x=p.x+.56*Math.cos(a),y=p.y+.55*Math.sin(a)
-  if(kind===5){
+  if(entry){
+    x=entry.x;y=entry.y
+    this.fx.push({x,y,k:'emerge',ttl:.95})
+  }else if(kind===5){
     const radius=3+hash(t,24,g.seed)*1.25
     x=Math.cos(a)*radius;y=Math.sin(a)*radius
     if(this.fx.length<160)this.fx.push({x,y,k:'burst',ttl:.24})
@@ -698,6 +711,7 @@ export class Game{
    let origin=source,delay=isHero?release+dt:0
    for(let {m} of queue){
      g.shots.push({x:origin.x,y:origin.y,tx:m.x,ty:m.y,num:m.num,dmg,hero:isHero?source.id:undefined,
+       ox:origin.x,oy:origin.y,relay:origin!==source,victim:m.kind,level:source.level,
        slow,blast:stats.blast,kind:stats.id||'hero',magic:isHero?source.id===0:!!stats.power,delay})
      this.reserveDamage(m,stats.id,dmg)
      if(stats.chain&&!isHero){
@@ -787,6 +801,11 @@ export class Game{
      this.remove(b,false)
    }
  }
+ shotImpact(s){
+   if(this.fx.length>=160)return
+   const {tx:x,ty:y,kind,blast,magic,enemy,ox,oy,relay,level,victim,hero}=s
+   this.fx.push({x,y,k:blast?'burst':'hit',ttl:magic?.45:.24,kind,blast,magic,enemy,ox,oy,relay,level,victim,hero})
+ }
  resolveShot(s,dt,targets){
    if(s.delay>0&&(s.delay-=dt)>0)return true
    const m=s.enemy?null:targets.get(s.num)
@@ -796,6 +815,7 @@ export class Game{
    if(l>dt*speed){s.x+=dt*speed*dx/l;s.y+=dt*speed*dy/l;return true}
    if(s.enemy){
      this.hitBuilding(this.byId.get(s.num),s.dmg)
+     if(s.magic)this.shotImpact(s)
      return false
    }
    const victims=s.blast?this.nearby({x:s.tx,y:s.ty},s.blast):m?[m]:[]
@@ -811,7 +831,7 @@ export class Game{
      }
      if(s.kind==='necro'&&this.hub.hp>0)this.hub.hp=Math.min(B.nexus.hp*this.hub.level,this.hub.hp+10)
    }
-   if(victims.length&&this.fx.length<160)this.fx.push({x:s.tx,y:s.ty,k:s.blast?'burst':'hit',ttl:.24})
+   if(victims.length)this.shotImpact(s)
    return false
  }
  defeat(m){
@@ -895,7 +915,7 @@ export class Game{
        const release=[.18,.26,.23,.35,.19,.17,.39][m.kind]
        m.swing={time:g.time,release,yaw:Math.atan2(aim.x-m.x,aim.y-m.y)}
        if(ranged){
-         g.shots.push({x:m.x,y:m.y,tx:aim.x,ty:aim.y,num:aim.num,dmg:m.damage,
+         g.shots.push({x:m.x,y:m.y,ox:m.x,oy:m.y,tx:aim.x,ty:aim.y,num:aim.num,dmg:m.damage,
            kind:m.kind===1?'hunter':'shaman',enemy:true,magic:m.kind===2,delay:release})
        }else m.contact=aim.num
      }
@@ -987,7 +1007,21 @@ export class Game{
    }
    g.spell=g.spell.map(t=>Math.max(0,t-dt));g.hunt=Math.max(0,g.hunt-dt)
    if(!g.active&&this.wavePortal&&(g.wait-=dt)<=0)this.wave()
+   // Two scouts slip through on the eastern road before the first full wave.
+   // Crossing these times once also works when resuming a save between scouts.
+   if(!g.wave&&old<scouts.at(-1).time&&!g.rifts[0].sealed){
+     for(const scout of scouts)if(old<scout.time&&scout.time<=g.time&&g.monsters.every(m=>m.patrol)){
+       const road=g.roads[index(3,0)]&&g.roads[index(4,0)]
+       this.spawn({kind:0,b:0,patrol:true,entry:road?scout:null})
+     }
+   }
    while(g.spawn.length&&g.spawn[0].at<=g.time)this.spawn(g.spawn.shift())
+   if(g.fireball&&g.time+1e-8>=g.fireball.at){
+     const hit=g.fireball
+     for(const m of g.monsters)if(dist(m,hit)<=3)m.hp-=hit.damage
+     this.fx.push({x:hit.x,y:hit.y,k:'fire',duration:1.55,ttl:1.55+dt})
+     delete g.fireball
+   }
    if(g.monsters.length||g.shots.length)this.combat(dt)
    if(g.active&&!g.monsters.length&&!g.spawn.length&&!g.shots.some(s=>s.enemy)&&!g.lost){
      g.active=false;g.waves++;g.wait=Math.max(55,98-g.wave)

@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const fixture = 'http://local.test/elderfall/'
 const url = process.argv[2] || fixture
 const viewport = { width: 1440, height: 900 }
-const browser = await chromium.launch()
+const browser = await chromium.launch({channel:'chromium'})
 const page = await browser.newPage({ viewport })
 page.setDefaultTimeout(20000)
 const errors = []
@@ -240,7 +240,8 @@ async function run() {
       for (const part of [bar,top]) {
         if (part.backgroundImage!=='none'||!part.backgroundColor.startsWith('rgb(')) errors.push('expected opaque mobile bars')
       }
-      const boxes=['resources','clock','waves','objective','crest','tabs','spells','rail','atlas'].map(id=>
+      if(document.querySelector('#hud canvas'))errors.push('map covers the playfield')
+      const boxes=['resources','clock','waves','objective','crest','tabs','spells','rail'].map(id=>
         [id,document.getElementById(id).getBoundingClientRect()])
       for (const [i,[id,a]] of boxes.entries()) {
         if (!a.width||a.left<-.1||a.right>innerWidth+.1||a.bottom>innerHeight+.1) errors.push(id+' outside viewport')
@@ -252,6 +253,11 @@ async function run() {
       return errors
     })
     assert.deepEqual(issues,[],width+'px mobile HUD')
+    await click('realm')
+    await click('p:open:map')
+    await visible('#mini')
+    await page.locator('#mini').click()
+    await hidden('#dialog')
   }
   await graphics()
   assert.deepEqual(errors, [])

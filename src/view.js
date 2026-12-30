@@ -2,7 +2,6 @@ import {R,W,clamp,index,inside,hash} from './world.js'
 import {B,heroes,names,foes} from './catalog.js'
 import {breeze} from './art/breeze.js'
 import {Valley} from './valley.js'
-import {drawMini} from './minimap.js'
 import {walkingY,buildCell} from './land.js'
 import {workProgress,upgradeSeconds} from './freight.js'
 
@@ -105,8 +104,8 @@ export class View{
    if(o.walked!=null)p.walked=p.fromWalk+(o.walked-p.fromWalk)*this.alpha
    return p
  }
- constructor(el,mini,sim){
-   this.el=el;this.mini=mini;this.sim=sim
+ constructor(el,sim){
+   this.el=el;this.sim=sim
    this.x=this.y=0;this.z=1;this.keys=new Set()
    this.valley=new Valley(document.getElementById('landscape'))
    this.resize()
@@ -136,10 +135,6 @@ export class View{
  zoom(z,x=this.ox,y=this.oy){
    const a=this.point(x,y);this.z=clamp(z,.43,2.15);this.refresh()
    const b=this.point(x,y);this.pan(this.x+a.x-b.x,this.y+a.y-b.y)
- }
- miniPoint(x,y){
-   let box=this.mini.getBoundingClientRect()
-   this.pan((x-box.left)/box.width*2*R-R,(y-box.top)/box.height*2*R-R)
  }
  pick(px,py){
    const S=this.sim
@@ -253,13 +248,12 @@ export class View{
     c.fillStyle='#271c1b';c.fillRect(x-w/2-1,y-1,w+2,5);c.fillStyle='#cf6255';c.fillRect(x-w/2,y,w*Math.max(0,m.hp)/m.max,3)
   }
   for(let shot of g.shots){
-    if(shot.delay>0)continue
+    if(shot.delay>0||shot.magic)continue
     const at=this.position(shot)
-    let [x,y]=this.ground(at.x,at.y,.57),color=shot.enemy?'#ed6e7d':shot.magic?'#83edff':'#ffdf84'
+    let [x,y]=this.ground(at.x,at.y,.57),color=shot.enemy?'#ed6e7d':'#ffdf84'
     if(x< -20||x>this.w+20||y< -20||y>this.h+20)continue
     let a=Math.atan2(shot.ty-shot.y,shot.tx-shot.x)
     stroke(c,[[x,y],[x-14*Math.cos(a),y-14*Math.sin(a)]],color,2)
-    if(shot.magic)haze(c,x,y,s*.22,color+'bf')
     ring(c,x,y,2,2,'#fff')
   }
   for(let f of S.fx){
@@ -278,8 +272,9 @@ export class View{
       c.globalAlpha=1
       continue
     }
-    let [x,y]=this.ground(f.x,f.y,.32),color=({ice:'#96deff',heal:'#7bfd82',build:'#ffdf79',fire:'#ff8a42',hurt:'#ff3c13'})[f.k]||'#ffdf8a'
-    let r=({ice:4,heal:4,fire:3,build:.82})[f.k]||.53
+    if(f.magic||f.duration||f.k==='emerge')continue
+    let [x,y]=this.ground(f.x,f.y,.32),color=f.k==='build'?'#ffdf79':f.k==='hurt'?'#ff3c13':'#ffdf8a'
+    let r=f.k==='build'?.82:.53
     let t=clamp(f.ttl/(r>.6?.65:.24),0,1)
     c.globalAlpha=t;haze(c,x,y,r*s,color+'ab');c.globalAlpha=1
   }
@@ -293,6 +288,5 @@ export class View{
       label(c,ui.cursor.x,ui.cursor.y-24,title)
     }
   }
-  drawMini(this)
  }
 }

@@ -9,9 +9,10 @@ import {clip,frameBuffer} from './art/motion.js'
 import {riverScene,bridge} from './art/river.js'
 import {Landscapes,elevation,walkingY} from './land.js'
 import {hash,index,inside,river,tile,W} from './world.js'
-import {B,heroes} from './catalog.js'
+import {B,heroes,buildingScale} from './catalog.js'
 import {Surface} from './finish.js'
 import {GroundMarks} from './ground.js'
+import {Magic} from './art/magic.js'
 import {upgradeSeconds} from './freight.js'
 
 // Cadences measured from Corealm's Mage, Warrior and Rogue idle loops
@@ -78,23 +79,13 @@ function roofHeight(id,level){
  if(!roofs.has(model))roofs.set(model,new T.Box3().setFromObject(model).max.y)
  return roofs.get(model)
 }
-const footprints=new Map()
-// An isolated farm can spread out into the meadow. Abutting yards need to
-// fit inside the road grid, including their outside sheds and loading docks.
-export function buildingScale(sim,id,x,y){
- if(id==='nexus'||id==='wall'||id==='gate'||B[id].line)return 1
- let adjacent=false
- for(let k=-1;k<=1;k++)for(let j=-1;j<=1;j++){
-   if((!j&&!k)||!inside(x+j,y+k))continue
-   const b=sim.at.get(index(x+j,y+k))
-   if(b&&b.id!=='road'&&b.id!=='wire'&&b.id!=='belt')adjacent=true
+function buildingAngle(sim,id,x,y){
+ if(id==='nexus')return 0
+ if(id==='wall'||id==='gate'){
+   const i=index(x,y)
+   return sim.at.get(i-W)?.id==='wall'||sim.at.get(i+W)?.id==='wall'?Math.PI*.5:0
  }
- if(!adjacent)return id==='farm'?1.12:1
- if(!footprints.has(id)){
-   const size=new T.Box3().setFromObject(buildingModel(id)).getSize(new T.Vector3())
-   footprints.set(id,Math.min(.91,1/Math.max(size.x,size.z)))
- }
- return footprints.get(id)
+ return hash(x,y,sim.g.seed)*.28-.14
 }
 // Reuse mesh buffers for every copy of a material and model. A moving
 // army updates transforms only, without rebuilding its individual meshes.
@@ -160,6 +151,7 @@ export class Valley{
    this.surface=new Surface(this.render)
    this.scene=new T.Scene()
    this.marks=new GroundMarks(this.scene)
+   this.magic=new Magic(this.scene)
    this.cam=new T.OrthographicCamera(-10,10,6,-6,.1,180)
    this.sun=new T.DirectionalLight(0xffedcd,2.42)
    this.sun.castShadow=true
@@ -225,7 +217,7 @@ export class Valley{
        if(wood){
          const autumn=(x<-3&&z<-3||x>4&&z>3||x<-4&&z>3||z<-6&&x<0)
          id=blight||zone===3||zone===6||zone===4&&a<.75?'snag':zone===5?'fir':zone===1?'oak':autumn&&a<.54?'gold':a<.77?'fir':'oak'
-         const obscures=S.at.has(i-W)||S.at.has(i-2*W)||[i-W,i-2*W].some(j=>S.nodes.has(j)&&S.nodes.get(j).k!=='wood')
+         const obscures=[i-W,i-2*W].some(j=>S.nodes.has(j)&&S.nodes.get(j).k!=='wood')
          if(obscures)size*=.55
          if(!obscures&&a>.32&&bank>1.65)plant(id==='snag'?'snag':'fir',x+.41,z-.42,.5+a*.28,(varn+2)%4,a*tau)
        }
@@ -274,9 +266,9 @@ export class Valley{
      this.picks.push({data:{kind:'rift',p},o:p,y:Y(p.x,p.y),width:2.2,height:1.75})
    }
    for(let b of g.builds)if(near(b)){
-     const id=b.id,i=index(b.x,b.y),y=Y(b.x,b.y)
-     const scale=buildingScale(S,id,b.x,b.y)
-     const angle=id==='wall'||id==='gate'?(S.at.get(i-W)?.id==='wall'||S.at.get(i+W)?.id==='wall'?Math.PI*.5:0):id==='nexus'?0:rand(b.x,b.y)*.28-.14
+     const id=b.id,y=Y(b.x,b.y)
+     const scale=buildingScale(id,b.x,b.y)
+     const angle=buildingAngle(S,id,b.x,b.y)
      if(id!=='road'){
        const key=buildingKey(id)
        F.put(key,b.x,y,b.y,angle,scale*(b.plan?.67:1),b.plan?0xbba775:b.off?0x999999:0xffffff,b.level-1)
@@ -308,7 +300,8 @@ export class Valley{
    }
    let ghost=this.currentGhost=this.ghosts.get(id)
    ghost.visible=true;ghost.position.set(o.x,elevation(o.x,o.y,this.sim.g.seed)+.04,o.y)
-   ghost.scale.setScalar(buildingScale(this.sim,id,o.x,o.y))
+   ghost.scale.setScalar(buildingScale(id,o.x,o.y))
+   ghost.rotation.y=buildingAngle(this.sim,id,o.x,o.y)
    ghost.traverse(m=>{if(m.isMesh)m.material.color.setHex(o.error?0xff6e59:0xb9ffad)})
  }
  draw(view,time,ui,cursor,point){
@@ -420,6 +413,7 @@ export class Valley{
    this.moving.apply()
    this.preview(ui,cursor)
    this.marks.draw(view,time,ui,point,cursor)
+   this.magic.draw(view,time,rx,rz,this.picks)
    this.surface.show(this.scene,this.cam)
  }
 }

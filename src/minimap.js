@@ -157,8 +157,12 @@ function shade(cache,sim) {
   cache.seen=sim.g.seen.length
 }
 
-export function drawMini(view) {
-  const {mini,sim}=view, g=sim.g
+export function realmMap(view,mini,travel) {
+  const {sim}=view, g=sim.g
+  mini.onclick=e=>{
+    const box=mini.getBoundingClientRect()
+    travel((e.clientX-box.left)/box.width*2*R-R,(e.clientY-box.top)/box.height*2*R-R)
+  }
   if(mini.width!==width || mini.height!==height){
     mini.width=width
     mini.height=height

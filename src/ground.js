@@ -116,7 +116,7 @@ export class GroundMarks{
    const gate=(ui.threat||d?.tab===2||g.active&&g.spawn.length||g.wait<25&&g.wait>0)
      ?g.active?g.rifts[g.spawn[0]?.b]:sim.wavePortal:null
    const moving=ui.selected?.h||ui.hover?.m||ui.hover?.h||g.workers.some(w=>w.type==='upgrade'&&!w.back)||
-     sim.fx.some(f=>['build','upgrade','ice','fire','heal'].includes(f.k))
+     sim.fx.some(f=>f.k==='build'||f.k==='upgrade')
    const key=moving?null:[view.x,view.y,view.size,view.w,view.h,sim.revision,sim.links,
      ui.selected,ui.hover,ui.tool,ui.grid,gate,o?.error,o?.x??point?.x,o?.y??point?.y,
      d?.node&&Object.entries(d.cost).every(([k,n])=>g.stock[k]>=n)]
@@ -165,9 +165,7 @@ export class GroundMarks{
      this.route([view.position(w),...w.path.slice(w.step)],0xface82)
    }
    for(const f of sim.fx){
-     if(f.k==='delivery'||f.k==='hit'||f.k==='hurt'||f.k==='burst')continue
-     const r={fire:3,ice:4,heal:4,build:.82}[f.k]
-     if(r)this.circle(f,r*(1-f.ttl/.65),f.k==='ice'?0x96deff:f.k==='heal'?0x7bfd82:0xffdf79,2,0,f.ttl/.65)
+     if(f.k==='build')this.circle(f,.82*(1-f.ttl/.65),0xffdf79,2,0,f.ttl/.65)
      if(f.k==='upgrade'&&f.ttl>1.25){
        const p=(2.4-f.ttl)/1.15
        this.circle(f,.46+p,0xffe4a1,3,0,(1-p)**2)

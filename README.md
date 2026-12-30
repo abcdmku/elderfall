@@ -19,7 +19,7 @@ Use a current browser with **WebGL 2** and GPU acceleration enabled.
 | Action | Input |
 | --- | --- |
 | Inspect a tile or place a selected building | Click or tap |
-| Pan | Drag, use WASD or select a point on the minimap |
+| Pan | Drag, use WASD or select a point on the map under Realm (M) |
 | Zoom | Mouse wheel or pinch |
 | Open a construction category, then choose a building within it | 1–6 |
 | Place repeatedly | Shift-click, or drag for roads and walls |

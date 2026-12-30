@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { View } from '../src/view.js'
-import { buildingScale } from '../src/valley.js'
+import { Valley } from '../src/valley.js'
+import { Group } from 'three'
 import { Game } from '../src/game.js'
 import { index } from '../src/world.js'
 
@@ -37,13 +38,38 @@ test('a nearby landmark cached for scouting cannot be inspected through fog',()=
   assert.equal(v.pick(...at).p,p)
 })
 
-test('neighboring yards fit their footprint and a doorway can be selected behind a tall tower',()=>{
+test('placing a tower next to the starting farm leaves the mill, sails and yard at full size',()=>{
+  const v=scene(),sim=v.sim
+  const fixed={reset(){},apply(){},put(id,x,h,y,angle,scale){
+    if(id==='farm'||id==='arrow')this[id]={angle,scale}
+  }}
+  const valley={sim,fixed,extras:new Group(),render:{shadowMap:{}},scene:new Group(),ghosts:new Map()}
+  const draw=()=>{
+    Valley.prototype.populate.call(valley,v,5,5)
+    const farm=valley.picks.find(p=>p.data.b?.id==='farm')
+    const rotor=valley.rotors[0][1].parent
+    return {...fixed.farm,sails:rotor.scale.x,width:farm.width,height:farm.height}
+  }
+  const original=draw()
+  assert.equal(original.scale,1.12)
+  assert.equal(original.sails,original.scale)
+  Valley.prototype.preview.call(valley,{tool:'arrow'},{x:4,y:2})
+  const ghost=valley.currentGhost
+  assert.equal(sim.place('arrow',4,2),'')
+  const tower=sim.at.get(index(4,2))
+  assert.deepEqual(draw(),original)
+  sim.finish(tower)
+  assert.deepEqual(draw(),original)
+  assert.deepEqual(fixed.arrow,{scale:ghost.scale.x,angle:ghost.rotation.y})
+  sim.remove(tower,false)
+  assert.deepEqual(draw(),original)
+})
+
+test('a doorway can be selected behind a tall tower',()=>{
   const v=scene(),s=v.sim
   const farm=s.at.get(index(3,3))
-  const openScale=buildingScale(s,'farm',3,3)
   const tower=s.create('arrow',3,4)
   s.rebuild()
-  assert.ok(buildingScale(s,'farm',3,3)<openScale)
   v.valley.picks=[farm,tower].map(b=>({data:{kind:'building',b},o:b,height:2,width:1}))
   assert.equal(v.pick(...v.ground(3,3)).b,farm)
   assert.equal(v.pick(...v.ground(3,4)).b,tower)

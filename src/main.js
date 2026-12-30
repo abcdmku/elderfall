@@ -5,6 +5,7 @@ import {View} from './view.js'
 import {buildCell} from './land.js'
 import {miniature,structureIcon} from './miniatures.js'
 import {drawHeader} from './header.js'
+import {realmMap} from './minimap.js'
 import {spellArt} from './art/spells.js'
 import {warmMotion} from './art/motion.js'
 import {campaignStep,panel,action as panelAction} from './panels.js'
@@ -39,7 +40,7 @@ function load(slot){
  if(!state||state.version!==1)return null
  try{return new Game(state,undefined,legacy)}catch{return null}
 }
-let sim=load('auto')||new Game(null,undefined,legacy)
+let sim
 let view
 let speed=1,lastSpeed=1,page='',tab=-1,started=false,pressed=false
 const ui={tool:'',hover:null,selected:null,grid:false,cursor:null}
@@ -94,6 +95,7 @@ function open(next){
  tab=-1;page=next;ui.tool='';$('tooltip').hidden=true;$('veil').hidden=false
  $('dialog').classList.toggle('narrow',['settings','new','end'].includes(next))
  html('content',panel(next,ctx)||menu())
+ if(page==='map')realmMap(view,$('mini'),(x,y)=>{ctx.center(x,y);close()})
  $('dialog').scrollTop=menuScroll
  if(!same)$('dismiss').focus({preventScroll:true})
  hud()
@@ -139,7 +141,6 @@ function act(cmd){
      break
    }
    case 'home':view.focus(0,0);ui.selected=null;view.zoom(1);break
-   case 'zoom':view.zoom(view.z*(i>0?1.2:1/1.2));break
    case 'locate':{
      const p=sim.g.monsters[0]||sim.g.rifts[sim.g.spawn[0]?.b]||sim.wavePortal
      if(p)ctx.center(p.x,p.y);else open('rifts')
@@ -180,13 +181,39 @@ $('choices').addEventListener('wheel',e=>{
    $('choices').scrollLeft+=e.deltaY
  }
 },{passive:false})
+// A phone's inspector covers the lower part of the valley. Keep the subject
+// in view, and return to the old camera on dismissal unless the player moved it.
+let inspected=null,shift=null
+function frameSelection(){
+ const selected=ui.selected
+ if(selected===inspected)return
+ inspected=selected
+ if(shift&&view.x===shift.x&&view.y===shift.y&&view.z===shift.z&&view.sim===shift.sim){
+   view.pan(shift.fromX,shift.fromY)
+ }
+ shift=null
+ if(!selected)return
+ const panel=$('inspect')
+ panel.scrollTop=0
+ if(panel.offsetWidth<view.w-1)return
+ const o=selected.b||selected.n||selected.h||selected.p||selected
+ const top=$('top').offsetHeight,bottom=panel.getBoundingClientRect().top
+ const [px,py]=view.ground(o.x,o.y)
+ if(py<bottom-22&&py>top+52&&px>32&&px<view.w-32)return
+ const fromX=view.x,fromY=view.y
+ const base=(top+bottom)*.5+Math.min((bottom-top)*.16,view.size*.54)
+ view.pan(o.x,view.y+(py-base)/view.dy)
+ shift={x:view.x,y:view.y,z:view.z,sim:view.sim,fromX,fromY}
+ ui.hover=null
+}
 function hud(){
- const g=sim.g
  if(pressed||!view)return
+ const g=sim.g
  if(ui.selected?.b&&!sim.byId.has(ui.selected.b.num))ui.selected=null
  $('inspect').hidden=!ui.selected
  if(ui.selected)html('inspect',inspect(ctx))
- const step=drawHeader(sim,ui,view,speed,button,html,glyph)
+ frameSelection()
+ const step=drawHeader(sim,ui,speed,button,html,glyph)
  html('rail',button('research','Research','Research · R',g.study?'studying':'')+button('heroes','Heroes')+button('realm','Realm','Kingdom overview'))
  html('spells',spells.map(([n,k,m,,desc],i)=>button('spell:'+i,spellArt[i]+'<small>'+'QEF'[i]+'</small><strong>'+(g.spell[i]?Math.ceil(g.spell[i]):'')+'</strong>',n+' · '+m+' mana · '+desc,(ui.tool==='spell'+i?'chosen ':'')+(g.spell[i]||g.mana<m?'cool':''))).join(''))
  drawToolbar(ui.tool?null:step.build)
@@ -284,12 +311,10 @@ world.onpointerup=e=>{
 world.onpointercancel=e=>{touches.delete(e.pointerId);pointer=null}
 world.onpointerleave=()=>{ui.cursor=null;ui.hover=null}
 world.onwheel=e=>{e.preventDefault();ui.hover=null;view.zoom(view.z*Math.exp(-e.deltaY*.0014),e.clientX,e.clientY)}
-$('mini').onpointerdown=e=>{$('mini').setPointerCapture(e.pointerId);view.miniPoint(e.clientX,e.clientY)}
-$('mini').onpointermove=e=>{if(e.buttons)view.miniPoint(e.clientX,e.clientY)}
 document.oncontextmenu=e=>e.preventDefault()
 // A touch can synthesize a click after the map opens an inspector under the finger.
 let mapPress=false
-document.addEventListener('pointerdown',e=>{mapPress=e.target===world;pressed=true;unlock()},true)
+document.addEventListener('pointerdown',e=>{if(!started)return;mapPress=e.target===world;pressed=true;unlock()},true)
 document.addEventListener('pointerup',()=>{pressed=false},true)
 document.addEventListener('pointercancel',()=>{pressed=false},true)
 let tipTimer,tipTarget
@@ -308,6 +333,7 @@ document.addEventListener('click',e=>{
  else if(e.target===$('veil'))close()
 })
 document.onkeydown=e=>{
+ if(!started)return
  if(e.ctrlKey||e.metaKey||e.altKey)return
  unlock()
  if(e.key==='Escape'){if(page||tab>=0||ui.tool||ui.selected)close();else open('settings');return}
@@ -319,6 +345,7 @@ document.onkeydown=e=>{
  if(k===' ')act('pause')
  if(k==='h')act('home')
  if(k==='r')open('research')
+ if(k==='m')open('map')
  if(k==='g')act('grid')
  if('qef'.includes(k))act('spell:'+'qef'.indexOf(k))
  if(/^[1-6]$/.test(k)){
@@ -327,11 +354,11 @@ document.onkeydown=e=>{
  }
  hud()
 }
-document.onkeyup=e=>view.keys.delete(e.key.toLowerCase())
-window.onresize=()=>{view.resize();hud()}
-window.onblur=()=>{view.keys.clear();pointer=null;touches.clear();pressed=false}
-window.addEventListener('pagehide',()=>save())
-document.addEventListener('visibilitychange',()=>{lastFrame=performance.now();if(document.hidden)save()})
+document.onkeyup=e=>view?.keys.delete(e.key.toLowerCase())
+window.onresize=()=>{view?.resize();inspected=null;hud()}
+window.onblur=()=>{view?.keys.clear();pointer=null;touches.clear();pressed=false}
+window.addEventListener('pagehide',()=>{if(started)save()})
+document.addEventListener('visibilitychange',()=>{lastFrame=performance.now();if(started&&document.hidden)save()})
 function frame(now){
  const dt=Math.max(0,Math.min(.28,(now-lastFrame)/1000))
  lastFrame=now
@@ -367,14 +394,19 @@ function frame(now){
  requestAnimationFrame(frame)
 }
 const played=new WeakSet()
-async function start(){
- view=new View($('world'),$('mini'),sim)
+export async function start(progress){
+ await progress('Preparing the valley',.38)
+ sim=load('auto')||new Game(null,undefined,legacy)
+ await progress('Raising the keep',.59)
+ view=new View($('world'),sim)
  html('dismiss','×')
- html('zoom',button('zoom:1','+','Zoom in')+button('zoom:-1','−','Zoom out'))
- hud();view.draw(sim.g.time,ui);started=true
+ hud()
+ await progress('Painting the landscape',.8)
+ view.draw(sim.g.time,ui)
+ await progress('Entering Elderfall',1)
+ started=true
  world.dataset.ready='true'
  warmMotion()
  lastFrame=performance.now()
  requestAnimationFrame(frame)
 }
-start().catch(err=>{console.error(err);$('failure').hidden=false})
