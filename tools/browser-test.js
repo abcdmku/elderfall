@@ -36,6 +36,28 @@ const camera = Object.assign(Object.create(View.prototype), {
 camera.refresh()
 const tile = (x, y) => page.mouse.click(...camera.screen(x, y))
 
+// Compare both composited canvases while time is paused. The arrow range
+// covers the keep and the meadow to its right. Only exposed land should change.
+async function checkDepth() {
+  const capture = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => {
+    const land = document.querySelector('#landscape')
+    const ctx = Object.assign(document.createElement('canvas'), { width: innerWidth, height: innerHeight }).getContext('2d')
+    ctx.drawImage(land, 0, 0, innerWidth, innerHeight)
+    ctx.drawImage(document.querySelector('#world'), 0, 0, innerWidth, innerHeight)
+    const pixels = (x, y, w, h) => Array.from(ctx.getImageData(x, y, w, h).data)
+    resolve([pixels(666, 356, 106, 106), pixels(770, 547, 82, 91)])
+  })))
+  const before = await capture()
+  await click('tab:2')
+  await click('pick:arrow')
+  await page.mouse.move(...camera.screen(4, -1))
+  const after = await capture()
+  const changed = (region) => before[region].reduce((n, v, i) => n + (Math.abs(v - after[region][i]) > 3), 0)
+  assert.ok(changed(1) > 500, 'Range and placement preview should mark open ground')
+  assert.ok(changed(0) < 20, 'Ground markings crossed the keep roof')
+  await page.keyboard.press('Escape')
+}
+
 async function graphics() {
   const status = await page.locator('#landscape').evaluate(canvas => {
     const gl = canvas.getContext('webgl2')
@@ -53,9 +75,9 @@ async function graphics() {
 }
 
 async function ready() {
-  await page.waitForFunction(() => !document.querySelector('#load') ||
-    document.querySelector('#load p')?.textContent.includes('Could not load'), null, { timeout: 45000 })
-  assert.equal(await page.locator('#load').count(), 0, 'Game startup failed')
+  await page.waitForSelector('#world[data-ready], #failure:not([hidden])', { timeout: 45000 })
+  assert.equal(await page.locator('#world[data-ready]').count(), 1, 'Game startup failed')
+  assert.equal(await page.locator('#veil:visible, #tooltip:visible, #notifications div').count(), 0, 'Unexpected startup popup')
   await visible('#world')
   await visible('#landscape')
   await visible('#clock')
@@ -85,8 +107,22 @@ async function run() {
   const countdown = '#waves .threat span'
   const initial = await page.locator(countdown).textContent()
   await page.waitForFunction(([s, text]) => document.querySelector(s).textContent !== text, [countdown, initial])
+  assert.equal(await page.locator('#resources .resource-art').count(), 6)
+  await visible('#objective:has-text("Build a Lumber Camp")')
+  await click('objective')
+  await visible('#hint:has-text("Lumber Camp")')
+  await page.keyboard.press('Escape')
+  await tile(3, 3)
+  await visible('#inspect h3:has-text("Farm")')
+  await click('i:upgrade')
+  await visible('#inspect:has-text("Upgrading to 2")')
+  await visible('#inspect:has-text("Building level 2")')
+  await visible('#inspect:has-text("Upgrade complete")')
+  await visible('#inspect .ix-level:has-text("Level 2")')
+  await click('i:close')
   await click('pause')
   await visible('#hint:has-text("Paused")')
+  await checkDepth()
   await tile(-5, -3)
   await visible('#inspect h3:has-text("Wood")')
   await click('i:build')
@@ -107,6 +143,8 @@ async function run() {
   await click('i:close')
   await click('tab:2')
   await click('pick:arrow')
+  await tile(1, 2)
+  await visible('#hint:has-text("Arrow Tower")')
   await tile(4, -1)
   await page.keyboard.press('g')
   await visible('#hint:has-text("Mana grid")')
@@ -115,7 +153,7 @@ async function run() {
   for (const [id, heading] of [
     ['heroes', 'Heroes'], ['realm', 'The Realm'], ['quests', 'Campaign']
   ]) {
-    await click(id, page.locator('#rail'))
+    await click(id, page.locator(id === 'quests' ? '#objective' : '#rail'))
     assert.equal(await page.locator('#dialog h2').textContent(), heading)
     await close()
   }
@@ -132,7 +170,9 @@ async function run() {
   await click('save:1')
   const before = await slot(1)
   assert.ok(before.tech.mining && before.made.wood > 0)
+  assert.equal(before.builds.find(b => b.id === 'farm').level, 2)
   assert.ok(before.builds.some(b => b.id === 'arrow' && !b.plan))
+  assert.ok(!before.builds.some(b => b.x === 1 && b.y === 2), 'Tower landed on an existing road')
   assert.equal(before.wave, 0)
   console.log('Production, building controls, research and manual save passed')
   await close()

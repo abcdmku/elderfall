@@ -5,7 +5,7 @@ let voices = 0
 const next = new Map()
 const random = (a, b) => a + Math.random() * (b - a)
 const limits = {
-  click: .045, select: .07, place: .10, build: .18, error: .32,
+  click: .045, select: .07, place: .10, build: .18, upgrade: .46, error: .32,
   attack: 1.5, hit: .11, arrow: .13, magic: .17, fire: .32,
   ice: .32, heal: .32, success: .4, victory: 3, defeat: 3
 }
@@ -140,6 +140,17 @@ export function play(key) {
         layer(false, 270, 120, .18, .102, t)
       }
       layer(false, 1685, 1640, .52, .025, .13)
+      break
+    case 'upgrade':
+      // Two light mallet taps, then the sharper snap of a metal fitting.
+      for (const t of [0, .083]) {
+        layer(true, 1440, 430, .12, .16, t)
+        layer(false, 325, 114, .13, .085, t)
+      }
+      layer(false, 184, 78, .28, .105, .242)
+      layer(true, 4400, 1520, .21, .15, .242)
+      layer(false, 2030, 1990, .47, .031, .245)
+      layer(true, 3760, 3500, .52, .115, .246, .005, 11)
       break
     case 'error':
       layer(true, 950, 240, .24, .19)

@@ -11,7 +11,7 @@
   --ix-dim:#bac7be;
   --ix-line:#f2e7d12e;
   display:grid;
-  gap:7px;
+  gap:6px;
   min-width:0;
   color:var(--ix-text);
   font:14px/1.24 'Source Sans 3',sans-serif;
@@ -32,13 +32,30 @@
   color:var(--ix-accent);
 }
 #inspect .ix h3{
-  margin:0 0 3px;
-  font:600 18px/1.1 var(--serif,Georgia,serif);
+  margin:0 0 5px;
+  font:600 19px/1.1 var(--serif,Georgia,serif);
   letter-spacing:0;
   text-align:left;
   color:var(--ix-text);
 }
-#inspect .ix small{display:block;color:var(--ix-dim);font-size:13px}
+#inspect .ix-status{
+  display:flex;
+  gap:7px;
+  align-items:center;
+  color:#cedbcf;
+  font-size:13px;
+}
+#inspect .ix-level{
+  flex:none;
+  color:var(--ix-accent);
+  background:#e2be831a;
+  font-weight:600;
+  font-size:12px;
+  border-radius:2px;
+  padding:2px 5px;
+}
+#inspect .ix-finished{background:#addf9e;color:#102520}
+#inspect .ix-status:has(.ix-finished){color:#addf9e;font-weight:600}
 #inspect .ix p{margin:0;color:#d4ddd0}
 #inspect .ix .ix-warn{color:#ffb497}
 #inspect .ix-row,#inspect .ix-group,#inspect .ix-price,#inspect .ix-price span{
@@ -105,6 +122,34 @@
 #inspect .ix-price{gap:6px}
 #inspect .ix-price span{gap:2px}
 #inspect .ix-price svg{width:15px;height:15px}
+#inspect .ix-next{
+  display:grid;
+  gap:3px;
+  margin-top:3px;
+  padding-top:7px;
+  border-top:1px solid var(--ix-line);
+  font-size:13px;
+}
+#inspect .ix-next strong{color:#d7ded6}
+#inspect .ix-next em{font-style:normal;color:#b4e8a7;font-size:14px}
+#inspect .ix-next button.ix-upgrade{
+  justify-content:space-between;
+  gap:4px;
+  margin-top:4px;
+  min-height:36px;
+  padding:5px 9px;
+  font-weight:700;
+}
+#inspect .ix-next button.ix-upgrade:disabled{color:#d1c8b5}
+#inspect .ix-delivery{
+  display:grid;
+  gap:8px;
+  color:var(--ix-accent);
+  font-size:14px;
+  padding:7px 0 3px;
+}
+#inspect .ix-delivery .ix-row,#inspect .ix-delivery strong{color:inherit}
+#inspect .ix-delivery .ix-meter>div{background:var(--ix-accent)}
 #inspect .ix-stock{
   display:grid;
   grid-template-columns:1fr 28px minmax(42px,auto) 28px;
@@ -116,6 +161,7 @@
 #inspect .ix-stock button{font-size:18px;padding:1px;min-height:28px}
 #inspect .ix-stock output{font-weight:600;color:var(--ix-accent);text-align:center}
 @media(max-height:730px){
-  #inspect .ix{gap:5px;font-size:13px}
+  #inspect .ix{gap:4px;font-size:13px}
   #inspect .ix header{padding-bottom:6px}
+  #inspect .ix-next{gap:1px;padding-top:4px}
 }

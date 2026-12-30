@@ -11,7 +11,7 @@ Use a current browser with **WebGL 2** and GPU acceleration enabled.
 1. Your **Farm** already produces food and grain. Select trees or stone inside your border and place a Lumber Camp or Quarry within 2½ tiles.
 2. Hover over the wave timer or choose an Arrow Tower from the Defense menu to see the enemy approach. Build beside the route so attackers stay in range.
 3. Supply a Smelter from an Iron Mine. Research **Water power** to unlock the Forge, which turns iron ingots and wood into steel.
-4. Select a workshop to see its haul route. Pave busy routes and use **Keep in stock** to adjust production. Targets include goods in storage, deliveries in transit and batches with supplies already committed. You can spend goods once porters deliver them to the Nexus.
+4. Select a workshop to see its haul route. Pave busy routes and build beside them. To reuse a road tile, select **Remove road** first. The gatehouse entrance stays clear. Use **Keep in stock** to adjust production. Targets include goods in storage, deliveries in transit and batches with supplies already committed. You can spend goods once porters deliver them to the Nexus.
 5. Scout with a hero and build Claim Stones just inside your border. Research **Expeditions** to harvest regional materials with Field Camps.
 
 ## Controls

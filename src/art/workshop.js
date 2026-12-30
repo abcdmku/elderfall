@@ -15,7 +15,7 @@ const vec = (x,y,z) => new T.Vector3(x,y,z)
 const colors = new Map()
 const material = new T.MeshLambertMaterial({vertexColors:true})
 
-function kit(){
+function kit(level){
   const positions = [], rgb = []
   function tri(a,b,c,paint,tone=1){
     let col = colors.get(paint)
@@ -154,6 +154,10 @@ function kit(){
     box(x,y+h+.093,z,.068,.064,.068,pale)
   }
   function timberTower(tall){
+    if(level>1){
+      fortifiedTower({box,cyl,course,beam,arch,hip,pennant,steps,plants},tall,level)
+      return
+    }
     const y=tall?1.02:.875
     for(let s of [-1,1])for(let t of [-1,1]){
       const x=s*.28,z=t*.28
@@ -235,8 +239,43 @@ function kit(){
       const a=[.449+x,.061,.401+z],b=[.47+x,.061,.39+z],c=[.469+x*1.6,h,.4+z*1.32]
       tri(a,b,c,0x91a742);tri(b,a,c,0x879a39)
     }
+    if(level>1){
+      // A pair of additional spouts draws from a vaulted catchment.
+      for(let s of [-1,1]){
+        const x=s*.414
+        box(x,.554,-.277,.242,.658,.332,stone)
+        box(x,.884,-.284,.282,.096,.366,chalk)
+        arch(x,.458,-.085,.089,.037,.174,.088,cap,5)
+        box(x,.562,-.077,.14,.198,.089,pool)
+        box(x,.492,-.006,.154,.051,.146,water)
+        for(let i=-1;i<=1;i++)
+          beam([x+i*.042,.491,.051],[x*.713+i*.036,.192,.219],.043,i===1?foam:water)
+        cyl(x*.713,.199,.222,.093,.022,foam,.083,7)
+        cyl(x,.945,-.283,.138,.142,copper,.144,8,water)
+      }
+      if(level===3){
+        // A high-level aqueduct supplies the final fall above the old pool.
+        for(let s of [-1,1]){
+          box(.43*s,1.186,-.289,.142,.5,.199,stone)
+          box(.43*s,1.395,-.289,.198,.067,.254,chalk)
+          arch(.23*s,1.032,-.289,.155,.071,.189,.176,cap,7)
+        }
+        box(0,1.212,-.288,.116,.483,.199,stone)
+        box(0,1.482,-.288,1.144,.114,.319,ash)
+        box(0,1.557,-.289,1.191,.12,.348,cap[0],0,1.204,.375,water)
+        for(let i of [-1,1])box(0,1.641,-.288+i*.194,1.206,.095,.071,chalk)
+        box(0,1.618,-.128,.259,.088,.24,water)
+        for(let i=-2;i<=2;i++)
+          beam([i*.049,1.646,-.026],[i*.059,.194,.174],.055,i%2?foam:water)
+        for(let j=0;j<8;j++)cyl(.172*cos(j),.207,.189+.078*sin(j),.059,.053,foam,.045,5)
+      }
+    }
   }
   function palisade(gate){
+    if(level>1){
+      masonryWall({box,cyl,arch,hip,beam},gate,level)
+      return
+    }
     function post(x,r,h,i){
       cyl(x,h/2,0,r,h,pine[i%5],r,6)
       cyl(x,h+.053,0,r,.106,pale,.009,6)
@@ -269,6 +308,111 @@ function kit(){
   return {box,beam,cyl,tri,quad,arch,course,wedge,plants,crown,barrel,steps,hip,pennant,timberTower,spring,palisade,finish}
 }
 
+function masonryWall(k,gate,level){
+  const {box,cyl,arch,hip,beam}=k
+  const high=level===3
+  if(gate){
+    for(let s of [-1,1]){
+      const x=.389*s,h=high?1.302:1.005
+      cyl(x,h/2,0,.186,h,stone,.141,8)
+      box(x,h-.229,.142,.046,.18,.029,dark)
+      cyl(x,h-.018,0,.16,.078,chalk,.193,8)
+      if(high)hip(x,h+.017,0,.17,.247)
+      else for(let j=0;j<4;j++)box(x+.121*sin(j*pi/2),h+.072,.121*cos(j*pi/2),.091,.137,.091,cap[j])
+    }
+    arch(0,0,0,.257,.111,.516,.316,cap,11)
+    box(0,.374,-.014,.51,.748,.112,dark)
+    for(let j=-3;j<=3;j++){
+      const h=.76-Math.abs(j)*.039
+      box(j*.071,h/2,.062,.066,h,.062,high?iron:pine[(3+j)%5])
+    }
+    for(let y of [.136,.448])box(0,y,.126,.546,.052,.043,high?copper:iron)
+    if(high){
+      box(0,.99,0,.596,.315,.309,cap[0])
+      for(let x of [-.147,0,.147])box(x,1.012,.157,.058,.158,.017,dark)
+      box(0,1.177,0,.68,.089,.428,slate,0,.641,.088)
+      box(0,.01,.383,.455,.069,.489,oak)
+      for(let s of [-1,1])beam([s*.236,.547,.19],[s*.217,.064,.576],.023,iron)
+    }
+    return
+  }
+  const h=high?1.03:.755
+  box(0,h/2-.01,0,1,h,.245,ash)
+  for(let j=0;j<5;j++){
+    const n=3+j%2
+    for(let i=0;i<n;i++)box((i+.5)/n-.5,(j+.5)*h/5,0,1/n-.005,h/5-.004,.348-j*.02,wall[(j+i*3)%4])
+  }
+  box(0,h,0,1,.092,.367,chalk)
+  for(let i=-1;i<=1;i++)box(i/3,h+.131,.088,.178,.179,.18,cap[i+1])
+  if(high){
+    for(let i of [-1,1]){
+      box(i*.393,h+.249,-.033,.072,.51,.079,wood)
+      beam([i*.393,h+.063,-.021],[i*.395,h+.422,.213],.058,wood)
+      box(i*.315,.321,.135,.138,.722,.251,stone,0,.105,.113,chalk)
+    }
+    box(0,h+.448,0,1,.093,.548,dark)
+    box(0,h+.595,0,1,.228,.563,slate,0,1,.052)
+    box(0,h+.718,0,1,.05,.087,ridge)
+  }
+}
+
+function fortifiedTower(k,tall,level){
+  const {box,cyl,beam,course,hip,pennant,steps,plants,arch}=k
+  const high=level===3,h=(tall?.19:0)+(high?1.458:1.185)
+  parapet(k,h,.459,.373,0xba9d7e,chalk)
+  arch(0,.103,.444,.126,.065,.337,.086,cap,7)
+  box(0,.29,.435,.252,.399,.052,wood)
+  steps(0,.573,2,.322,.067)
+  plants(.367,.29,.85)
+  for(let j=0;j<8;j++){
+    const a=(j+.5)*tau/8
+    beam([.362*sin(a),h-.351,.362*cos(a)],[.56*sin(a),h+.112,.56*cos(a)],.092,high?stone:wood)
+    if(high)box(.425*sin(a),.58,.425*cos(a),.09,.715,.168,0xcab08a,a,.079,.109,chalk)
+  }
+  if(high){
+    // A full second fighting level, with openings above a masonry breastwork.
+    cyl(0,h+.194,0,.492,.393,stone,.47,8)
+    for(let j=0;j<8;j++){
+      const a=j*tau/8
+      box(.448*sin(a),h+.212,.448*cos(a),.1,.187,.05,dark,a)
+    }
+    course(0,h+.405,0,.401,.123,.088,12,cap)
+    for(let i of [-1,1]){
+      cyl(i*.436,h*.42,.166,.163,h*.92,stone,.129,8)
+      cyl(i*.436,h*.91,.166,.176,.103,chalk,.167,8)
+      cyl(i*.436,h*.91+.233,.166,.195,.376,slate,.017,8)
+    }
+  }
+  const y=h+(high?.464:.077)
+  cyl(0,y,0,.622,.086,high?chalk:oak,.625,8)
+  for(let j=0;j<8;j++){
+    const a=(j+.5)*tau/8
+    box(.479*sin(a),y+.237,.479*cos(a),.069,.45,.083,wood,a)
+    box(.345*sin(a),y+.216,.345*cos(a),.185,.211,.067,glass,a-pi/8)
+  }
+  cyl(0,y+.22,0,.342,.439,dark,.342,8)
+  course(0,y+.136,0,.474,.091,.153,12,high?cap:pine)
+  if(high){
+    cyl(0,y+.46,0,.619,.088,dark,.631,8)
+    for(let i=0;i<4;i++)cyl(0,y+.573+.138*i,0,.653-i*.149,.151,i%2?0x3f7373:slate,.46-.142*i,8)
+  }else {
+    for(let j=0;j<8;j++){
+      const a=j*tau/8
+      box(.505*sin(a),y+.522,.505*cos(a),.215,.331,.137,cap[j%4],a)
+    }
+    cyl(0,y+.419,0,.544,.12,stone,.541,8)
+    course(0,y+.48,0,.408,.177,.044,8,cap)
+    box(-.061,y+.48,-.104,.302,.049,.225,wood)
+    for(let j of [-1,1])box(-.061,y+.506,-.104+j*.064,.3,.025,.029,iron)
+  }
+  pennant(.21,y+.138,.531,.238,high?.759:.63)
+  if(tall){
+    const H=y+(high?1.04:.45)
+    box(0,H+.224,0,.034,.494,.034,wood)
+    box(.191,H+.4,0,.381,.133,.034,cloth)
+  }
+}
+
 function parapet(k,height,base,top,body,trim){
   const {cyl,box,course}=k
   cyl(0,.102,0,base+.065,.234,ash,base+.041,10)
@@ -288,15 +432,39 @@ function parapet(k,height,base,top,body,trim){
   cyl(0,height,0,top+.02,.048,ash,top+.02,10)
 }
 
-function tower(k,id){
+function tower(k,id,level){
   const {box,beam,cyl,arch,course,wedge,hip,pennant,plants}=k
   const legendary=['sentinel','storm','phoenix'].includes(id)
   const cold=id==='frost'||id==='storm', night=id==='necro'
   const body=night?0x4c4353:cold?0x829ca2:legendary?0xdfc795:stone
   const trim=night?0x827386:cold?0xe0edf0:chalk
-  const height=id==='cannon'?.79:legendary?1.26:1.05
+  const height=(id==='cannon'?.79:legendary?1.26:1.05)+(level-1)*.281
   const radius=id==='cannon'?.42:legendary?.402:.324
   parapet(k,height,radius+.055,radius,body,trim)
+  if(level>1){
+    // Shore up the firing platform from below and enclose the stairs.
+    const h=height-.586
+    cyl(0,h,0,.481,.136,body,.56,10)
+    course(0,h+.116,0,.359,.201,.112,10,[body,trim,stone])
+    for(let j=0;j<8;j++){
+      const a=j*pi/4+.3927
+      box(.503*sin(a),h+.234,.503*cos(a),.201,.177,.141,trim,a)
+      if(level===3){
+        beam([.394*sin(a),h+.2,.394*cos(a)],[.529*sin(a),height,.529*cos(a)],.11,body)
+        box(.449*sin(a),h*.5,.449*cos(a),.148,h,.263,body,a,.105,.151,trim)
+      }
+    }
+    if(level===3){
+      for(let s of [-1,1]){
+        const x=.471*s
+        cyl(x,height*.474,.075,.168,height*.955,body,.14,8)
+        cyl(x,height-.038,.075,.176,.131,trim,.195,8)
+        cyl(x,height+.172,.075,.199,.313,night?0x44374a:cold?ridge:slate,.012,8)
+        box(x,height-.295,.211,.045,.166,.035,dark)
+      }
+      course(0,height-.091,0,radius-.004,.183,.128,10,[trim,body])
+    }
+  }
   const y=height+.06
   box(0,.282,radius+.039,.191,.375,.042,wood)
   arch(0,.119,radius+.059,.102,.045,.246,.051,[body,trim,body],5)
@@ -311,6 +479,14 @@ function tower(k,id){
     cyl(0,y+.33,0,.393,.06,dark,.412,8)
     cyl(0,y+.42,0,.426,.155,roof,.282,8)
     cyl(0,y+.764,0,.296,.541,roof,.025,8)
+    if(level>1){
+      for(let s of [-1,1]){
+        const z=night?.229:.12
+        cyl(s*.252,y+.31,z,.14,.593,body,.117,7)
+        cyl(s*.252,y+.73,z,.154,.34,roof,.018,7)
+        box(s*.252,y+.351,z+.109,.047,.169,.042,glass)
+      }
+    }
     if(night){
       for(let i of [-1,1]){
         cyl(i*.314,y+.244,0,.109,.435,body,.098,6)
@@ -330,8 +506,9 @@ function tower(k,id){
       box(s*.152,y+.136,0,.087,.113,.112,iron)
     }
     // An elevated cast-iron barrel with a recessed muzzle.
-    for(let [z,d,r,color] of [[.12,.704,.134,iron],[-.203,.072,.159,copper],[.181,.033,.139,ash],[.436,.112,.165,soot],[.484,.038,.158,iron],[.51,.018,.107,0x171a21]]){
-      const x=0,h=y+.215+z*.18
+    for(let n=0;n<level;n++)for(let [z,d,r,color] of [[.12,.704,.134,iron],[-.203,.072,.159,copper],[.181,.033,.139,ash],[.436,.112,.165,soot],[.484,.038,.158,iron],[.51,.018,.107,0x171a21]]){
+      const x=level===1||n===2?0:n===0?-.143:.143,h=y+.215+z*.18+(n===2?.227:0)
+      if(level>1){r*=.88;z*=1.231;d*=1.231}
       for(let j=0;j<9;j++){
         const a=j*tau/9,b=a+tau/9
         const p=(v,t)=>[x+r*cos(v),h+r*sin(v)+t*.18,z+t]
@@ -345,13 +522,18 @@ function tower(k,id){
     cyl(0,y+.211,0,.251,.445,iron,.121,8)
     cyl(0,y+.657,0,.103,.69,copper,.016,8)
     for(let i=0;i<4;i++)cyl(0,y+.295+i*.103,0,.238-i*.028,.038,ridge,.225-i*.028,8)
-    const count=id==='spire'?3:6
+    const count=(id==='spire'?3:6)+(level-1)*2
     for(let i=0;i<count;i++){
-      const a=(i+.5)*tau/count,r=radius*.88
+      const a=(i+.5)*tau/count,r=radius*(.88+(level-1)*.125)
       const x=sin(a)*r,z=cos(a)*r
       cyl(x,y+.177,z,.074,.38,body,.065,6)
-      cyl(x,y+.468,z,.044,.297,copper,.014,6)
+      const extra=(level-1)*.109
+      cyl(x,y+.468+extra,z,.044,.297+extra*2,copper,.014,6)
       beam([x,y+.386,z],[0,y+.53,0],.027,iron)
+    }
+    if(level>1){
+      course(0,y+.656,0,radius-.069,.085,.047,10,[copper,iron])
+      if(level===3)course(0,y+.853,0,radius-.123,.062,.061,10,[ridge,copper])
     }
     if(legendary)course(0,y+.04,0,radius*.69,.102,.083,10,[ridge,slate])
   }else if(id==='frost'){
@@ -363,6 +545,10 @@ function tower(k,id){
       box(i*.05,y+.413,.148,.037,.715,.034,0xbaf7fa)
     }
     for(let i=0;i<6;i++)cyl(.35*sin(i),y+.023,.35*cos(i),.108,.075,trim,.062,5)
+    if(level>1)for(let s of [-1,1]){
+      box(0,y+.34,s*.234,.186,.658,.139,body,0,.166,.093,trim)
+      box(0,y+.658,s*.234,.201,.069,.151,trim)
+    }
   }else if(id==='phoenix'){
     cyl(0,y+.229,0,.266,.458,brick,.196,10)
     cyl(0,y+.51,0,.218,.196,iron,.438,10)
@@ -370,6 +556,11 @@ function tower(k,id){
     for(let i=0;i<10;i++){
       const a=2.4*i,h=.552-i*.036,r=.032*i
       cyl(sin(a)*r,y+.585+h/2,cos(a)*r,.138,h,i%2?0xff9e30:0xffda58,.008,5)
+    }
+    if(level>1)for(let s of [-1,1]){
+      beam([0,y+.125,0],[s*.45,y+.516,0],.094,copper)
+      cyl(s*.444,y+.506,0,.088,.116,iron,.175,8,glass)
+      cyl(s*.444,y+.697,0,.138,.278,0xffaa39,.014,6)
     }
   }else{
     // An open arcaded lantern with a sunlit slit rather than a floating orb.
@@ -380,6 +571,13 @@ function tower(k,id){
     }
     cyl(0,y+.375,0,.127,.556,light,.089,8)
     for(let j of [.113,.56])cyl(0,y+j,0,.182,.053,copper,.18,8)
+    if(level>1){
+      for(let side of [-1,1]){
+        const x=side*(r+.107)
+        cyl(x,y+.305,0,.073,.62,body,.07,8)
+        cyl(x,y+.628,0,.127,.11,copper,.077,8,glass)
+      }
+    }
     if(tall){
       hip(0,y+.754,0,.383,.29)
       pennant(0,y+.019,.516,.217,.462)
@@ -387,9 +585,18 @@ function tower(k,id){
   }
 }
 
-function trap(k,id){
+function trap(k,id,level){
   const {box,cyl,course,wedge}=k
   if(id==='spikes'){
+    if(level>1){
+      for(let s of [-1,1]){
+        box(0,.063,s*.361,.961,.164,.104,iron)
+        for(let i=-2;i<=2;i++)
+          cyl(i*.183,.231,s*.361,.077,.331,level===3?copper:stone,.006,5)
+      }
+      if(level===3)for(let j=-1;j<=1;j++)
+        for(let i=-1;i<=1;i++)cyl(i*.332,.268,j*.237,.092,.506,iron,.008,5)
+    }
     for(let j=-1;j<=1;j++){
       box(0,.025,j*.237,.89,.086,.152,dark)
       for(let q=-2;q<=2;q++){
@@ -400,6 +607,16 @@ function trap(k,id){
     return
   }
   const tint={void:0xac5279,ice:0xaee3f1,fire:0xf87637,poison:0xabc754,gravity:0x886e99}[id]
+  if(level>1){
+    course(0,.076,0,.396,.125,.139,10,[iron,stone])
+    for(let j=0;j<(level===3?8:4);j++){
+      const a=j*tau/(level===3?8:4)+pi/8,x=sin(a)*.462,z=cos(a)*.462
+      cyl(x,.174,z,.079,.123,soot,.086,6)
+      cyl(x,.251,z,.072,level===3?.16:.048,tint,.037,6)
+      if(level===3)box(.541*sin(a),.091,.541*cos(a),.147,.208,.112,copper,a,.068,.078)
+    }
+    if(level===3)course(0,.141,0,.331,.041,.08,10,[tint])
+  }
   course(0,.045,0,.325,.083,.111,10,wall)
   cyl(0,.038,0,.338,.093,soot,.338,10,id==='ice'?tint:dark)
   if(id==='gravity'){
@@ -420,8 +637,9 @@ function trap(k,id){
   }
 }
 
-function utility(k,id){
+function utility(k,id,level){
   const {box,beam,cyl,arch,course,pennant,steps,plants}=k
+  const high=level===3
   if(id==='claim'){
     box(0,.147,0,.402,.31,.357,ash,0,.282,.283,stone)
     box(0,.348,0,.32,.119,.329,chalk)
@@ -429,6 +647,23 @@ function utility(k,id){
     pennant(.165,1.299,0,.404,.714)
     beam([0,1.043,0],[.315,1.294,0],.021,wood)
     plants(-.174,.072,1.12)
+    if(level>1){
+      cyl(0,.211,0,.374,.45,stone,.311,8)
+      course(0,.463,0,.185,.179,.071,8,cap)
+      steps(0,.481,3,.25,.095)
+      for(let j=0;j<6;j++){
+        const a=.96+j*.871
+        box(.291*sin(a),.562,.291*cos(a),.133,.146,.15,stone,a)
+      }
+      if(high){
+        for(let s of [-1,1]){
+          cyl(s*.289,.731,0,.094,.744,stone,.081,7)
+          cyl(s*.289,1.117,0,.125,.112,chalk,.125,7)
+        }
+        arch(0,1.141,-.035,.226,.103,.18,.169,cap)
+        pennant(-.148,1.288,.075,.314,.625)
+      }
+    }
   }else if(id==='wire'||id==='transform'){
     const big=id==='transform'
     if(big){
@@ -444,6 +679,24 @@ function utility(k,id){
       cyl(x,y+.727,0,.109,.05,ridge,.048)
     }
     if(big)box(0,.92,0,.68,.036,.058,copper)
+    if(level>1){
+      const h=big?.94:.56,w=big?.452:.226
+      for(let s of [-1,1]){
+        box(s*w,h*.5,0,.093,h,.104,wood)
+        cyl(s*w,h+.042,0,.095,.119,iron,.092,7,foam)
+        box(s*w,.161,0,.182,.356,.192,stone,0,.162,.136,chalk)
+        if(high){
+          box(s*w,h+.194,0,.061,.408,.071,wood)
+          for(let j=0;j<3;j++)cyl(s*w,h+.133+j*.078,0,.083,.049,copper,.106,7)
+        }
+      }
+      box(0,h-.077,.018,2*w+.088,.069,.049,copper)
+      if(high){
+        box(0,h+.381,0,2*w+.105,.058,.145,slate)
+        beam([-w,h+.391,0],[0,h+.634,0],.06,copper)
+        beam([w,h+.391,0],[0,h+.634,0],.06,copper)
+      }
+    }
   }else if(id==='portal'||id==='ritual'){
     const gate=id==='portal'
     cyl(0,.09,0,.573,.192,ash,.521,10)
@@ -463,6 +716,24 @@ function utility(k,id){
       cyl(0,.23,0,.298,.069,water,.3,10)
     }
     plants(-.443,.297,.84)
+    if(level>1){
+      const Y=gate?1.153:.842
+      for(let s of [-1,1]){
+        const X=s*.422
+        cyl(X,.142+Y/2,-.199,.153,Y,stone,.106,8)
+        cyl(X,Y+.141,-.199,.157,.118,chalk,.168,8)
+        cyl(X,Y+.26,-.199,.153,.145,slate,.069,8,foam)
+        if(high)beam([X,Y+.224,-.199],[0,Y+.497,-.199],.115,stone)
+      }
+      if(gate)arch(0,.213,-.261,.301,.129,.711,.14,cap)
+      else arch(0,.221,-.211,.329,.112,.454,.167,cap)
+      if(high){
+        box(0,Y+.319,-.193,1.037,.132,.376,chalk)
+        box(0,Y+.526,-.193,1.172,.317,.557,slate,0,.901,.057)
+        for(let x of [-.414,.414])box(x,Y*.543,.235,.133,Y,.158,stone)
+        for(let x of [-.414,.414])beam([x,Y,.222],[x,Y+.304,-.148],.141,stone)
+      }
+    }
   }else if(id==='battery'||id==='reactor'){
     const large=id==='reactor'
     box(0,.119,0,1.02,.28,.72,ash,0,.916,.647,stone)
@@ -475,6 +746,31 @@ function utility(k,id){
     }
     box(0,.502,-.224,.865,.087,.067,copper)
     plants(-.345,.285)
+    if(level>1){
+      const height=large?1.379:1.024
+      for(let s of [-1,1]){
+        const x=.224*s
+        cyl(x,height/2,-.308,.186,height,iron,.174,8)
+        cyl(x,height,-.308,.184,.147,copper,.121,8)
+        cyl(x,height+.083,-.308,.12,.04,iron,.107,8,large?glass:foam)
+        beam([x,height-.131,-.311],[x,height-.422,-.056],.062,copper)
+        if(high){
+          box(s*.483,.602,.28,.086,1.027,.092,wood)
+          box(s*.483,.602,-.28,.086,1.027,.092,wood)
+          cyl(s*.483,1.153,0,.087,.436,slate,.061,6)
+          box(s*.483,1.115,0,.105,.075,.726,copper)
+          box(s*.483,1.388,0,.174,.077,.187,iron)
+          beam([x,height,-.311],[s*.486,1.333,0],.091,copper)
+        }
+      }
+      if(high){
+        box(0,.366,.327,1.053,.218,.106,slate)
+        box(0,.477,.346,1.047,.065,.125,copper)
+        for(let i=-1;i<=1;i++)box(i*.291,.365,.38,.115,.089,.033,large?glass:foam)
+        box(0,1.456,-.307,.612,.105,.177,iron)
+        for(let x of [-.223,.223])cyl(x,1.347,-.304,.098,large?.109:.667,slate,.088,8)
+      }
+    }
   }else{
     const array=id==='crystal',height=id==='stabilize'?.83:.493
     cyl(0,.059,0,.54,.152,ash,.536,10,water)
@@ -496,6 +792,24 @@ function utility(k,id){
       for(let i of [-.21,0,.21])beam([i,.289,.028],[i,.135,.228],.066,foam)
     }
     plants(.298,.31,.818)
+    if(level>1){
+      const top=id==='stabilize'?1.225:.964
+      for(let i of [-1,1]){
+        box(i*.364,.36,-.3,.144,.624,.181,stone)
+        beam([i*.364,.33,-.31],[i*.252,top,-.324],.119,stone)
+        cyl(i*.273,top,-.308,.114,.164,copper,.105,8,foam)
+      }
+      box(0,top-.167,-.301,.563,.158,.088,slate)
+      for(let j of [-1,0,1])box(j*.154,top-.166,-.231,.068,.118,.079,water)
+      if(high){
+        arch(0,top-.174,-.285,.265,.122,.204,.211,cap,9)
+        for(let s of [-1,1]){
+          beam([s*.411,.224,.184],[s*.293,top+.053,-.309],.078,copper)
+          cyl(s*.408,.266,.201,.114,.277,slate,.096,8,foam)
+        }
+        box(0,top+.028,-.331,.319,.203,.124,pool)
+      }
+    }
   }
 }
 
@@ -546,13 +860,13 @@ function house(k,x,z,w,d,h,rise,paint=slate,plaster=chalk){
   }
 }
 
-function foundry(k,id){
+function foundry(k,id,level){
   const {box,beam,cyl,arch,barrel,plants}=k
   const hot=['smelt','forge','plate','rsteel','cells'].includes(id)
   const fine=['artifact','enchant','spell','press'].includes(id)
   const tall=id==='plate'||id==='rsteel'||id==='artifact'
-  const x=.159,Y=tall?.742:.643
-  house(k,x,-.046,.644,.672,Y,tall?.539:.421,id==='smelt'?0x8f4c34:slate,hot?0xb79974:chalk)
+  const high=level===3,x=.159,Y=(tall?.742:.643)+(level-1)*.227
+  house(k,x,-.046,.644,.672,Y,tall?.539:.421,id==='smelt'?0x8f4c34:slate,high?0xc3ab8b:hot?0xb79974:chalk)
   function chimney(X,Z,h,w,paint){
     box(X,h*.5,Z,w*1.18,h,w*1.18,paint,0,w,w)
     box(X,h-.126,Z,w+.037,.052,w+.037,paint===brick?0xc6764f:stone)
@@ -634,9 +948,91 @@ function foundry(k,id){
     barrel(.42,.403,0,.24)
   }
   plants(.445,-.316,1.01)
+  if(level>1){
+    // A service loft keeps the original workyard intact.
+    box(x,Y-.294,.317,.747,.062,.121,wood)
+    for(let s of [-1,1]){
+      box(x+s*.149,Y-.163,.307,.174,.178,.037,dark)
+      box(x+s*.149,Y-.164,.33,.135,.139,.028,glass)
+      box(x+s*.149,Y-.164,.35,.021,.147,.017,wood)
+    }
+    if(hot){
+      chimney(.359,-.272,Y+.639,.196,brick)
+      box(-.343,.691,.156,.409,.084,.403,iron)
+      beam([-.35,.773,.161],[-.346,.983,-.218],.201,brick)
+      if(high){
+        chimney(.118,-.24,Y+.823,.183,ash)
+        chimney(-.368,-.217,Y+.566,.216,brick)
+        for(let s of [-1,1]){
+          box(x+s*.295,.402,.475,.078,.842,.092,iron)
+          beam([x+s*.294,.74,.477],[x+s*.294,.927,.263],.079,copper)
+        }
+        box(.165,.793,.482,.774,.113,.127,copper)
+        box(.154,.889,.389,.823,.202,.374,slate,0,.75,.042)
+      }
+    }else if(fine){
+      cyl(-.344,.734,-.263,.153,1.246,stone,.141,8)
+      cyl(-.344,1.526,-.263,.191,.432,slate,.014,8)
+      if(high){
+        cyl(.462,.738,-.071,.139,1.504,stone,.128,8)
+        cyl(.462,1.727,-.071,.198,.526,tall?copper:slate,.012,8)
+        for(let i=-2;i<=2;i++){
+          const X=x+i*.129
+          beam([X,.779,.315],[X,.671,.581],.129,i%2?cloth:0xb5523f,.049)
+        }
+        for(let s of [-1,1])box(x+s*.277,.35,.56,.044,.706,.045,wood)
+      }
+    }else if(id==='potions'){
+      cyl(-.379,.57,-.281,.136,1.032,copper,.16,8)
+      cyl(-.379,1.194,-.281,.182,.266,copper,.063,8)
+      beam([-.379,1.289,-.281],[-.353,.665,.311],.057,iron)
+      if(high){
+        cyl(.391,.928,-.291,.096,1.859,slate,.111,8)
+        for(let j=0;j<3;j++)cyl(.391,1.561+j*.111,-.291,.153,.058,copper,.151,8)
+        beam([-.379,1.36,-.281],[.391,1.779,-.291],.091,copper)
+      }
+    }else{
+      for(let s of [-1,1]){
+        const X=-.357+s*.156
+        box(X,.731,-.096,.069,1.465,.083,wood)
+        beam([X,.321,.367],[X,1.36,-.096],.062,oak)
+      }
+      box(-.359,1.462,-.096,.443,.121,.195,oak)
+      box(-.359,1.26,.338,.044,.581,.042,iron)
+      beam([-.359,1.472,-.096],[-.359,1.557,.346],.09,wood)
+      if(high){
+        box(-.355,1.304,-.102,.426,.27,.365,wood)
+        k.hip(-.355,1.473,-.092,.27,.237)
+        box(-.357,1.322,.089,.274,.123,.022,glass)
+        box(-.355,1.547,.219,.093,.084,.413,iron)
+      }
+    }
+  }
 }
 
-function hall(k,id){
+function hall(k,id,level){
+  if(level>1){
+    const outpost=id==='outpost'
+    const y=outpost?1.264:1.437
+    for(const s of [-1,1]){
+      const x=s*.398,z=-.263
+      k.cyl(x,y/2,z,.181,y,stone,.161,8)
+      k.cyl(x,y-.019,z,.196,.099,chalk,.201,8)
+      if(outpost){
+        for(let j=0;j<5;j++)k.box(x+.136*sin(j*tau/5),y+.092,z+.136*cos(j*tau/5),.104,.138,.106,cap[j%4])
+      }else k.cyl(x,y+.216,z,.214,.491,slate,.008,8)
+    }
+    if(level===3){
+      k.box(0,.839,-.246,.633,1.713,.561,chalk)
+      for(let s of [-1,0,1]){
+        k.box(s*.188,1.462,.043,.108,.246,.031,dark)
+        k.box(s*.188,1.469,.058,.069,.213,.022,glass)
+      }
+      k.hip(0,1.709,-.247,.346,.381)
+      k.box(0,2.222,-.243,.031,.302,.027,wood)
+      k.box(.148,2.313,-.241,.311,.116,.028,cloth)
+    }
+  }
   if(id==='outpost'){
     house(k,0,-.01,.812,.671,.654,.402)
     for(let i of [-1,1]){
@@ -661,7 +1057,7 @@ function hall(k,id){
   }
 }
 
-function sacred(k,id){
+function sacred(k,id,level){
   const {cyl,course,beam,box,plants,arch}=k
   if(id==='core'){
     cyl(0,.126,0,.557,.269,ash,.557,12,stone)
@@ -676,6 +1072,16 @@ function sacred(k,id){
     cyl(0,1.244,0,.525,.163,ridge,.297,12)
     cyl(0,1.367,0,.301,.085,copper,.15,12)
     k.steps(0,.713,3,.41,.078)
+    if(level>1){
+      cyl(0,1.427,0,.237,.531,stone,.247,10)
+      for(let i=0;i<8;i++)box(.233*sin(i*pi/4),1.527,.233*cos(i*pi/4),.084,.189,.029,glass,i*pi/4)
+      cyl(0,1.819,0,.309,.316,copper,.122,10)
+      if(level===3)for(let i=0;i<5;i++){
+        const a=(i+.5)*tau/5,X=.518*sin(a),Z=.518*cos(a)
+        cyl(X,.754,Z,.146,1.404,chalk,.112,8)
+        cyl(X,1.651,Z,.168,.459,slate,.019,8)
+      }
+    }
   }else{
     const tree=id==='tree'
     cyl(0,.08,0,.563,.2,stone,.563,12,moss)
@@ -688,7 +1094,26 @@ function sacred(k,id){
         for(let s of [-1,1])box(x+s*.061,.398,z,.072,.061,.078,j%2?cloth:light)
       }
     }
-    const m=tree?1:.57
+    const m=tree?1:.57+(level-1)*.124
+    if(level>1){
+      for(let j=0;j<7;j++){
+        const a=j*tau/7,x=.418*sin(a),z=.418*cos(a)
+        beam([x,.193,z],[0,.842*m,0],.094*m,wood)
+        plants(x,z,.887,.194)
+      }
+      for(let i=0;i<11;i++){
+        const a=2.397*i,h=m*(1.822+.046*i),X=.563*m*sin(a),Z=.539*m*cos(a)
+        beam([0,1.264*m,0],[X,h,Z],.071*m,oak)
+        k.crown(X,h,Z,.283*m,.289*m,level===3?0xca7728:0xa7b653,a)
+        k.crown(X*.927,h+.117*m,Z*.927,.224*m,.252*m,level===3?0xeaa533:0xc9be59,a+.4)
+      }
+      if(level===3)for(let i=0;i<8;i++){
+        const a=tau*i/8,X=.438*m*cos(a),Z=.414*m*sin(a)
+        k.crown(X,1.731*m,Z,.389*m,.337*m,0xcf8726,a)
+        k.crown(X*.5,2.449*m,Z*.5,.331*m,.369*m,0xffcd58,a)
+        if(!tree)box(.524*cos(a),.4,.524*sin(a),.059,.56,.064,chalk)
+      }
+    }
     cyl(0,.2+m*.453,0,.192*m,.961*m,wood,.119*m,8)
     for(let i=0;i<9;i++){
       const a=i*2.39,x=sin(a)*m,z=cos(a)*m
@@ -705,7 +1130,7 @@ function sacred(k,id){
 
 // The frontier fort has a compact, defended courtyard. The two curtain walls
 // flank a sunken entrance, so the main hall can still fire over the gate.
-function citadel(k){
+function citadel(k,level){
   const {box,cyl,arch,quad,course,wedge,steps,plants,crown}=k
   const blocks=[0xc9b18c,0xc2a987,0xd0ba96,0xbda58a,0xc7b699,0xcbae86]
   const dressed=[0xd8c29c,0xd1ba95,0xdcc8a6,0xcdb794]
@@ -760,7 +1185,31 @@ function citadel(k){
   }
   box(0,.977,-.079,.682,.048,.681,dressed[1])
   box(0,1.523,-.079,.761,.076,.757,dressed[0])
-  k.hip(0,1.576,-.079,.393,.417)
+  const extra=(level-1)*.216
+  if(level>1){
+    box(0,1.536+extra/2,-.079,.677,extra+.047,.661,blocks[0])
+    for(let j=-1;j<=1;j++){
+      box(j*.182,1.545+extra/2,.261,.083,extra*.782,.031,dark)
+      box(j*.182,1.545+extra/2,.272,.058,extra*.656,.023,glass)
+    }
+    for(let s of [-1,1]){
+      const X=s*.418,H=level===3?1.268:.924
+      cyl(X,H/2,.393,.151,H,blocks[0],.135,8)
+      cyl(X,H,.393,.186,.071,dressed[0],.196,8)
+      box(X,H-.178,.529,.048,.197,.02,dark)
+      if(level===3)cyl(X,H+.25,.393,.192,.469,slate,.011,8)
+      else for(let i=0;i<4;i++)box(X+.129*sin(i*pi/2),H+.088,.393+.129*cos(i*pi/2),.099,.124,.103,chalk)
+    }
+    if(level===3){
+      k.hip(0,.746,.472,.209,.197)
+      for(let s of [-1,1]){
+        cyl(.41*s,.935,-.334,.144,1.875,stone,.123,8)
+        cyl(.41*s,1.871,-.334,.168,.091,chalk,.178,8)
+        cyl(.41*s,2.148,-.334,.202,.506,slate,.02,8)
+      }
+    }
+  }
+  k.hip(0,1.576+extra,-.079,.393,.417)
   // Flanking stair turrets rise to different levels above the parapet.
   for(let s of [-1,1]){
     const x=s*.441,z=s===1?-.184:-.066,y=s===1?1.254:1.032
@@ -782,36 +1231,45 @@ function citadel(k){
   for(let j of [-1,1])box(.139*j,.726,.587,.111,.129,.139,blocks[0])
   k.pennant(0,1.023,.347,.2,.339)
   steps(0,.709,2,.279,.071)
-  box(0,2.164,-.079,.023,.344,.023,dark)
+  box(0,2.164+extra,-.079,.023,.344,.023,dark)
   for(let j=0;j<6;j++){
-    const point=(i,b)=>[i*.068,2.321-b*.123+.019*sin(i*1.13)-i*.006,-.08+.044*sin(i*1.31)]
+    const point=(i,b)=>[i*.068,2.321+extra-b*.123+.019*sin(i*1.13)-i*.006,-.08+.044*sin(i*1.31)]
     const a=point(j,0),b=point(j,1),c=point(j+1,1),d=point(j+1,0)
     quad(a,b,c,d,0x9a3a2b);quad(d,c,b,a,0x9a3a2b)
   }
 }
 
-export function workshop(id){
-  const k=kit()
+export function workshop(id,level=1){
+  const k=kit(level)
   let turn=-.31
-  if(id==='citadel'){citadel(k);turn=-.408}
+  if(id==='citadel'){citadel(k,level);turn=-.408}
   else if(id==='arrow'||id==='watch')k.timberTower(id==='watch')
   else if(id==='well'){k.spring();turn=.24}
   else if(id==='wall'||id==='gate'){k.palisade(id==='gate');turn=0}
   else if(['mage','cannon','spire','frost','beam','necro','storm','phoenix','sentinel'].includes(id)){
-    tower(k,id);turn=id==='cannon'?.741:-.263
+    tower(k,id,level);turn=id==='cannon'?.741:-.263
   }
-  else if(['spikes','fire','ice','poison','gravity','void'].includes(id)){trap(k,id);turn=0}
-  else if(['claim','wire','ley','crystal','battery','transform','ritual','stabilize','reactor','portal'].includes(id))utility(k,id)
+  else if(['spikes','fire','ice','poison','gravity','void'].includes(id)){trap(k,id,level);turn=0}
+  else if(['claim','wire','ley','crystal','battery','transform','ritual','stabilize','reactor','portal'].includes(id))utility(k,id,level)
   else if(['shard','smelt','press','forge','dust','enchant','potions','spell','cells','plate','rsteel','artifact'].includes(id)){
-    foundry(k,id);turn=id==='forge'||id==='shard'||id==='smelt'?.394:-.387
+    foundry(k,id,level);turn=id==='forge'||id==='shard'||id==='smelt'?.394:-.387
   }
-  else if(['academy','outpost'].includes(id))hall(k,id)
-  else if(['tree','seed','core'].includes(id))sacred(k,id)
+  else if(['academy','outpost'].includes(id))hall(k,id,level)
+  else if(['tree','seed','core'].includes(id))sacred(k,id,level)
   else if(id==='belt'){
     turn=0
     k.box(0,.037,0,1,.106,.518,dark)
     for(let s of [-1,1])k.box(0,.093,s*.274,1,.119,.068,wood)
     for(let i=0;i<8;i++)k.box(-.438+i*.125,.112,0,.097,.073,.464,i%4?slate:water)
+    if(level>1)for(let s of [-1,1]){
+      k.box(0,.138,s*.339,1,.161,.093,iron)
+      k.box(0,.232,s*.339,1,.036,.09,copper)
+      if(level===3)for(let i=-1;i<=1;i++){
+        k.box(i*.368,.267,s*.334,.121,.342,.112,slate)
+        k.box(i*.368,.464,s*.334,.12,.063,.128,foam)
+        k.beam([i*.368,.452,s*.334],[i*.368,.504,0],.059,copper)
+      }
+    }
   }
   else throw new Error('Unknown workshop: '+id)
   return k.finish(id,turn)

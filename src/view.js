@@ -1,8 +1,10 @@
-import {R,W,clamp,index,tile,inside,hash,dist} from './world.js'
-import {B,heroes,biomes,names,foes} from './catalog.js'
+import {R,W,clamp,index,inside,hash} from './world.js'
+import {B,heroes,names,foes} from './catalog.js'
+import {breeze} from './art/breeze.js'
 import {Valley} from './valley.js'
 import {drawMini} from './minimap.js'
-import {walkingY} from './land.js'
+import {walkingY,buildCell} from './land.js'
+import {workProgress,upgradeSeconds} from './freight.js'
 
 const ring=(c,x,y,rx,ry,fill,edge,w=1.4)=>{
  c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2)
@@ -28,6 +30,52 @@ function stroke(c,pts,color,w=1.5,pattern=[],shift=0){
  for(let p of pts)c.lineTo(...p)
  c.stroke();c.setLineDash([]);c.lineDashOffset=0
 }
+// Flecks follow short ballistic arcs. The dust clears as the new roof settles.
+function upgradeBurst(c,view,f,roof){
+ const age=2.4-f.ttl,s=view.size,h=view.dy
+ const [x,y]=view.ground(f.x,f.y),top=view.ground(f.x,f.y,roof)[1]
+ const p=Math.min(1,age/1.15)
+ if(p<1){
+   c.globalAlpha=(1-p)**2
+   haze(c,x,(y+top)*.5,s*1.28,'#ffe6a7da')
+
+   for(let i=0;i<32;i++){
+     const a=i*2.4,spread=.36+p*(.5+hash(i,2)*.62)
+     const px=x+s*Math.sin(a)*spread,py=y+h*Math.cos(a)*spread*.68
+     if(i%3===0){
+       haze(c,px,py-s*p*.28,s*(.19+p*.38),'#eed2a79a')
+       continue
+     }
+     const rise=(.58+hash(i,3))*p*(2.3-1.6*p)*Math.max(s,y-top)
+     c.globalAlpha=Math.min(1,2*(1-p))
+     haze(c,px,py-rise,.096*s,'#ffcd6bbb')
+     stroke(c,[[px,py-rise],[px+s*.018*Math.sin(a),py-rise-s*.044]],'#fff4bb',1.9)
+   }
+ }
+ c.globalAlpha=Math.min(1,f.ttl*2.2,age*6)
+ label(c,x,top-9-25*(1-Math.exp(-age*2.2)),B[f.id].name+'  ·  Level '+f.level,'#f9d68e')
+ c.globalAlpha=1
+}
+function worksite(c,view,b,q){
+ const w=view.sim.g.workers.find(w=>w.num===b.num&&!w.back&&(w.type==='build'||w.type==='upgrade'))
+ const [x,y]=view.ground(b.x,b.y,q.height+.17)
+ const progress=workProgress(w)
+ c.fillStyle='#20271e';c.fillRect(x-22,y-3,44,6)
+ c.fillStyle='#f9c06a';c.fillRect(x-21,y-2,Math.max(2,42*progress),4)
+ if(!w||w.stranded)return
+ if(w.labor>0){
+   const [tx,ty]=view.ground(w.x,w.y,.25)
+   const t=((upgradeSeconds-w.labor)*2)%1
+   const s=view.size
+   c.globalAlpha=1-t
+   for(let j=0;j<9;j++){
+     const u=t*(hash(j,7)-.5),v=t*(.28+.48*hash(j,8)-.65*t)
+     ring(c,tx+s*u,ty-s*v,1.5,1.5,j%2?'#ffdc85':'#925429')
+   }
+   haze(c,tx,ty-s*.12,s*(.16+t*.35),'#fdd694a3')
+   c.globalAlpha=1
+ }
+}
 const fogMap=sim=>{
  const raw=document.createElement('canvas'),out=document.createElement('canvas')
  raw.width=raw.height=out.width=out.height=W*4
@@ -46,7 +94,7 @@ export class View{
    for(const list of [g.heroes,g.workers,g.monsters,g.shots])for(const o of list){
      let p=this.previous.get(o)
      if(!p){p={};this.previous.set(o,p)}
-     p.fromX=o.x;p.fromY=o.y
+     p.fromX=o.x;p.fromY=o.y;p.fromWalk=o.walked
    }
  }
  position(o){
@@ -54,6 +102,7 @@ export class View{
    if(!p||Math.abs(o.x-p.fromX)>1.5||Math.abs(o.y-p.fromY)>1.5)return o
    p.x=p.fromX+(o.x-p.fromX)*this.alpha
    p.y=p.fromY+(o.y-p.fromY)*this.alpha
+   if(o.walked!=null)p.walked=p.fromWalk+(o.walked-p.fromWalk)*this.alpha
    return p
  }
  constructor(el,mini,sim){
@@ -155,6 +204,7 @@ export class View{
       c.globalAlpha=1
     }
   }
+  breeze(c,this,t)
   if(g.weather){
     c.fillStyle=['','#1d43782b','#dcefff48','#ffae5431','#67398a4d','#1610336b'][g.weather]
     c.fillRect(0,0,this.w,this.h)
@@ -164,64 +214,31 @@ export class View{
     }
   }
  }
- route(c,points,color,t){
-   const p=points.map(o=>this.ground(o.x,o.y))
-   stroke(c,p,'#14201e77',4);stroke(c,p,color,2.2,[4,6],-t*15)
- }
  draw(time,ui,alpha=1){
   this.alpha=alpha
   const S=this.sim,g=S.g,vs=this.valley,s=this.size,h=this.dy,c=this.el.getContext('2d')
   const d=B[ui.tool]
   let o=null,point=ui.cursor&&this.point(ui.cursor.x,ui.cursor.y)
   if(d&&point){
-    const x=Math.round(point.x),y=Math.round(point.y)
+    const {x,y}=buildCell(S,point)
     o={x,y,error:S.issue(ui.tool,x,y)}
   }
-  vs.draw(this,time,ui,o)
+  vs.draw(this,time,ui,o,point)
   c.setTransform(this.dpr,0,0,this.dpr,0,0);c.clearRect(0,0,this.w,this.h);c.lineCap='round'
   this.atmosphere(c,time)
-  if(ui.grid||d?.power||d?.link)for(let [a,b] of S.links){
-    const pair=[this.ground(a.x,a.y,.4),this.ground(b.x,b.y,.4)]
-    stroke(c,pair,'#122524aa',5);stroke(c,pair,a.ok?'#9de7e0':'#f47457',2,[9,3],-time*11)
-  }
-  if(ui.threat||d?.tab===2||g.active&&g.spawn.length||g.wait<25&&g.wait>0){
-    const gate=g.active?g.rifts[g.spawn[0]?.b]:S.wavePortal
-    if(gate)this.route(c,S.approach(gate),'#f59b74',time)
-  }
-  let selected=ui.selected,active=selected?.b||selected?.n||selected?.h||selected?.p
-  if(active){
-    let [x,y]=this.ground(active.x,active.y),r=selected.b&&B[active.id].range
-    if(r)ring(c,x,y,s*r,h*r,'#ffeaab17','#ffe399b4')
-    ring(c,x,y,s*.61,h*.55,null,'#ffe9ad',2)
-    if(selected.b&&B[active.id].out)this.route(c,S.pathTo(active.x,active.y).map(tile),'#ffe89a',time)
-  }
-  if(ui.tool&&point){
-    if(d){
-      for(let i=-7;i<=7;i++)for(let j=-7;j<=7;j++){
-        const a=o.x+i,b=o.y+j,k=index(a,b)
-        if(!inside(a,b)||!S.claim[k])continue
-        const [x,y]=this.ground(a,b)
-        c.strokeStyle='#ffedbf4b';c.lineWidth=.8;c.strokeRect(x-s*.5,y-h*.5,s,h)
-        if(d.node&&S.nodes.get(k)?.k===d.node)ring(c,x,y,s*.59,h*.55,'#f7e89f39','#ffe096',1.7)
-      }
-      const [x,y]=this.ground(o.x,o.y),color=o.error?'#f4553c':'#edffbe',r=d.range||d.claim||d.link||(d.node?2.6:0)
-      if(r)ring(c,x,y,s*r,h*r,color+'25',color,1.7)
-      c.strokeStyle=color;c.lineWidth=2.5;c.strokeRect(x-s*.48,y-h*.48,s*.96,h*.96)
-      if(!o.error&&(d.out||d.road||d.storage))this.route(c,S.pathTo(o.x,o.y).map(tile),'#ffedb1',time)
-      if(o.error)label(c,x,y+h*.88,o.error,'#ffb09a')
-    }else{
-      const [x,y]=this.ground(point.x,point.y),r=ui.tool==='spell0'?3:ui.tool.startsWith('spell')?4:.45
-      ring(c,x,y,s*r,h*r,'#9fedff32','#ddfeff',2)
-    }
+  const selected=ui.selected,active=selected?.b||selected?.h||selected?.p||selected?.n
+  if(o?.error){
+    const [x,y]=this.ground(o.x,o.y)
+    label(c,x,y+h*.88,o.error,'#ffb09a')
   }
   let plan
   for(let q of vs.picks)if(q.data.b){
     const b=q.o
     const [x,y]=this.ground(b.x,b.y,q.height+.08)
-    if(b.hp<B[b.id].hp*b.level||b.plan){
-      let ratio=b.plan?.47:b.hp/(B[b.id].hp*b.level)
+    if(b.plan||b.upgrading)worksite(c,this,b,q)
+    else if(b.hp<B[b.id].hp*b.level){
       c.fillStyle='#19221d';c.fillRect(x-21,y-2,42,5)
-      c.fillStyle=b.plan?'#f0cf92':'#add580';c.fillRect(x-20,y-1,40*ratio,3)
+      c.fillStyle='#add580';c.fillRect(x-20,y-1,40*b.hp/(B[b.id].hp*b.level),3)
     }
     if(!b.ok||b.off)label(c,x,y,b.off?'Ⅱ':'!','#fec48c')
     else if(B[b.id].input&&!b.plan){
@@ -246,15 +263,35 @@ export class View{
     ring(c,x,y,2,2,'#fff')
   }
   for(let f of S.fx){
+    if(f.k==='upgrade'){
+      const q=vs.picks.find(q=>q.data.b?.num===f.num)
+      if(q)upgradeBurst(c,this,f,q.height)
+      continue
+    }
+    if(f.k==='delivery'){
+      const [x,y]=this.ground(f.x,f.y,.5)
+      c.globalAlpha=Math.min(1,f.ttl*2.6,(1.5-f.ttl)*6)
+      c.font='600 16px "Source Sans 3"';c.textAlign='center'
+      const text='+'+f.n+' '+names[f.id],py=y-20*(1.5-f.ttl)
+      c.lineWidth=3;c.strokeStyle='#202719db';c.strokeText(text,x,py)
+      c.fillStyle='#fff3c0';c.fillText(text,x,py)
+      c.globalAlpha=1
+      continue
+    }
     let [x,y]=this.ground(f.x,f.y,.32),color=({ice:'#96deff',heal:'#7bfd82',build:'#ffdf79',fire:'#ff8a42',hurt:'#ff3c13'})[f.k]||'#ffdf8a'
     let r=({ice:4,heal:4,fire:3,build:.82})[f.k]||.53
     let t=clamp(f.ttl/(r>.6?.65:.24),0,1)
-    c.globalAlpha=t;haze(c,x,y,r*s,color+'ab');ring(c,x,y,r*s*(1-t),r*h*(1-t),null,color,2);c.globalAlpha=1
+    c.globalAlpha=t;haze(c,x,y,r*s,color+'ab');c.globalAlpha=1
   }
   const a=ui.hover
-  if(!ui.tool&&a&&ui.cursor&&a.kind!=='tile'&&performance.now()-(ui.hoverAt||0)>320){
-    const title=a.b?B[a.b.id].name:a.n?names[a.n.k]:a.p?a.p.sealed?'Reclaimed grove':'Corruption rift':a.h?heroes[a.h.id].name:foes[a.m.kind]
-    label(c,ui.cursor.x,ui.cursor.y-24,title)
+  if(!ui.tool&&a&&ui.cursor&&a.kind!=='tile'){
+    const o=a.b||a.n||a.h||a.p||a.m
+    const age=performance.now()-ui.hoverAt
+    if(age>400&&age<4000&&active!==o){
+      const title=a.b?B[o.id].name+(o.plan?' · Building':o===S.hub?'':' · Level '+o.level):
+       a.n?names[o.k]:a.p?o.sealed?'Reclaimed grove':'Corruption portal':a.h?heroes[o.id].name:foes[o.kind]
+      label(c,ui.cursor.x,ui.cursor.y-24,title)
+    }
   }
   drawMini(this)
  }

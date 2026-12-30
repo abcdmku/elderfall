@@ -13,6 +13,13 @@ function setup(...ids) {
 function advance(sim, seconds) {
   for (let i = 0; i < seconds * 20; i++) sim.tick(.05)
 }
+// A delivery can involve several trips. Stop on the first complete shipment,
+// leaving the exact quantity and input accounting to the assertions below.
+function awaitDelivery(sim, goods, seconds = 50) {
+  const missing = () => Object.keys(goods).filter(k => sim.g.stock[k] < goods[k])
+  for (let i = 0; i < seconds * 20 && missing().length; i++) sim.tick(.05)
+  assert.deepEqual(missing(), [], 'Undelivered goods after ' + seconds + 's')
+}
 
 test('workshops count whole batches at the shop and in transit, then refill after spending', () => {
   const [sim, a, b] = setup('smelt', 'smelt')
@@ -33,29 +40,33 @@ test('workshops count whole batches at the shop and in transit, then refill afte
   assert.equal(stock.ironore, initialOre - 8)
   assert.equal(resumed.productionStatus(workshop), 'Target met')
   stock.ironingots -= 4
-  advance(resumed, 30)
+  awaitDelivery(resumed, { ironingots: 8 })
+  advance(resumed, .5) // Allow another dispatch pass to catch duplicate orders.
   assert.equal(stock.ironingots, 8)
   assert.equal(stock.ironore, initialOre - 12)
+  assert.equal(resumed.productionPlan().expected.ironingots, 8)
 })
 
 test('raised and unlimited targets apply only to the workshop that was changed', () => {
   const [sim, a, b] = setup('smelt', 'smelt')
   sim.setTarget(a, 4)
   sim.setTarget(b, 8)
-  advance(sim, 35)
+  awaitDelivery(sim, { ironingots: 8 })
   assert.equal(sim.g.stock.ironingots, 8)
+  assert.equal(sim.productionPlan().expected.ironingots, 8)
   sim.setTarget(b, 12)
   sim.dispatch()
   const order = sim.g.workers.find(w => w.cargo.ironore)
   assert.equal(order.num, b.num)
   assert.equal(order.cargo.ironore, 4)
-  advance(sim, 15)
+  awaitDelivery(sim, { ironingots: 12 })
   assert.equal(sim.g.stock.ironingots, 12)
+  assert.equal(sim.productionPlan().expected.ironingots, 12)
   sim.setTarget(b, null)
   const resumed = new Game(JSON.parse(sim.save()))
   assert.equal(resumed.target(resumed.byId.get(a.num)), 4)
   assert.equal(resumed.target(resumed.byId.get(b.num)), null)
-  advance(resumed, 20)
+  awaitDelivery(resumed, { ironingots: 16 })
   assert.ok(resumed.g.stock.ironingots > 12)
 })
 
@@ -90,13 +101,13 @@ test('an older recipe can assemble a batch across deliveries of a shared input',
   sim.dispatch()
   // Until the porter returns, the three shards are still available to the player.
   assert.equal(sim.g.stock.manashards, 3)
-  advance(sim, 18)
+  awaitDelivery(sim, { crystaldust: 4 })
   assert.equal(sim.g.stock.crystaldust, 4)
   assert.equal(sim.g.stock.arcaneink, 0)
   assert.equal(sim.productionStatus(press), 'Needs Mana Shards')
   // No further shipments are coming, so the mill won't hoard these two shards.
   sim.g.stock.manashards = 2
-  advance(sim, 30)
+  awaitDelivery(sim, { arcaneink: 6 })
   assert.equal(sim.g.stock.arcaneink, 6)
 })
 
@@ -107,7 +118,7 @@ test('evenly contested materials feed both workshops before either buys a second
   const dispatched = id => sim.g.workers.find(w => w.num === id).cargo.steel
   assert.equal(dispatched(cell.num), 2)
   assert.equal(dispatched(rune.num), 3)
-  advance(sim, 20)
+  awaitDelivery(sim, { manabatteries: 2, runicplates: 3 })
   assert.equal(sim.g.stock.manabatteries, 2)
   assert.equal(sim.g.stock.runicplates, 3)
 })

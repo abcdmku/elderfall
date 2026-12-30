@@ -14,10 +14,12 @@ const palette = new Map()
 
 function sculpt() {
   const vertices=[], colors=[]
+  let pose=null
   function tri(a,b,c,color) {
     let p=palette.get(color)
     if(!p){p=new T.Color(color);palette.set(color,p)}
-    vertices.push(...a,...b,...c)
+    if(pose)vertices.push(...pose(...a),...pose(...b),...pose(...c))
+    else vertices.push(...a,...b,...c)
     for(let i=0;i<3;i++)colors.push(p.r,p.g,p.b)
   }
   // Join two contour rings. The contour at a tapered end can be one point.
@@ -85,24 +87,75 @@ function sculpt() {
     group.add(mesh)
     return group
   }
-  return {shape,rod,tri,block,finish}
+  return {shape,rod,tri,block,finish,transform(fn){pose=fn}}
+}
+
+// During stance the planted boot travels backwards by the exact distance
+// that the body advances. One cycle includes both steps.
+const humanScale=.566
+export const WALK_STRIDE=.58
+function walkingLeg(model,side,t,rise,shift) {
+  const {rod,block,transform}=model
+  const step=((t/tau+(side<0?.5:0))%1+1)%1
+  const swing=max(0,step*2-1)
+  const reach=WALK_STRIDE/(humanScale*4)
+  const z=reach*(step<=.5?1-4*step:-cos(Math.PI*swing))
+  // Roll from heel to toe, then lift just enough to clear the ground.
+  const heel=max(0,1-step*8)
+  const toe=max(0,1-abs(step-.5)*8)
+  const pitch=step<=.5?.31*toe-.13*heel:.31*cos(swing*Math.PI)+.18*swing
+  const lift=.046*sin(Math.PI*swing)
+  const pivot=pitch>0?.108:-.05
+  const ankleY=.062*cos(pitch)+pivot*sin(pitch)+lift
+  const ankleZ=z+pivot*(1-cos(pitch))+.062*sin(pitch)
+  const x=side*.074
+  const ankle=[x,ankleY,ankleZ]
+  // Solve the two leg segments in the sagittal plane to let the knee
+  // absorb the weight transfer without sliding the foot.
+  const hip=[x+shift,.444+rise,side*.026*cos(t)]
+  const dy=hip[1]-ankleY,dz=ankleZ-hip[2]
+  const span=Math.hypot(dy,dz)
+  const bend=Math.sqrt(max(0,.214**2-(span*.5)**2))/span
+  const knee=[x+shift*.5,ankleY+dy*.5+dz*bend,hip[2]+dz*.5+dy*bend]
+  rod('#403a3c',hip,knee,.088,.067,5)
+  rod(boot,knee,ankle,.069,.058,5)
+  transform((px,py,pz)=>[px+x,lift+py*cos(pitch)-(pz-pivot)*sin(pitch),
+    z+pivot+py*sin(pitch)+(pz-pivot)*cos(pitch)])
+  block(boot,0,.043,.029,.101,.086,.158)
+  transform(null)
 }
 
 function human(model,id,t) {
   const {shape,rod,block,tri}=model
-  const porter=['u0','ore','sack'].includes(id), farmer=id==='villager'
+  const porter=['u0','ore','sack'].includes(id)
+  const builder=id==='builder'
+  const walking=porter||builder||id==='villager'
+  const swing=builder?.5+.5*cos(t):0
   const knight=id==='u1', mage=id==='u2', ranger=id==='u3', hunter=id==='u5', shaman=id==='u6'
   const foe=hunter||shaman
   const robe=mage||shaman
-  const cloth=mage?blue:knight?navy:ranger?vine:foe?plum:farmer?'#b4773c':'#597077'
-  const sleeve=porter||farmer?'#e5d3af':knight?steel:cloth
-  const glove=knight?steel:foe?'#8b6266':porter||farmer?skin:boot
-  const s=sin(t), h=(hunter?.027:.011)*cos(2*t), turn=.012*s
-  const lean=porter?.065:hunter?.105:shaman?.045:.014
+  const cloth=mage?blue:knight?navy:ranger?vine:foe?plum:'#b4773c'
+  const sleeve=walking?'#e5d3af':knight?steel:cloth
+  const glove=knight?steel:foe?'#8b6266':walking?skin:boot
+  const s=sin(t), turn=walking?0:.012*s
+  const h=builder?-.048*swing:walking?-(porter?.011:.017)*cos(2*t-.38):(hunter?.027:.011)*cos(2*t)
+  const lean=builder?.042+.084*swing:porter?.037:hunter?.105:shaman?.045:.014
   const feet=robe?.095:.165
-  // Opposed legs. The planted foot moves backwards across the ground while
-  // the other lifts, flexes at the knee and swings through.
-  for(const side of sides){
+  if(walking){
+    const shift=builder?0:.022*sin(t+.1)
+    for(const side of sides)walkingLeg(model,side,builder?Math.PI*.5:t,h,shift)
+    const yaw=(porter?.036:.084)*cos(t-.19),roll=(porter?.014:.025)*sin(t-.21)
+    model.transform((x,y,z)=>{
+      // Counter-rotate shoulders against the hips. The hands share the
+      // transform of the load so their grip remains steady.
+      const upper=Math.min(1,max(0,(y-.44)*4.5))
+      const head=Math.min(1,max(0,(y-.79)*6))
+      const weight=1-.66*head
+      const theta=weight*(upper*yaw-(1-upper)*.098*cos(t))
+      return [x*cos(theta)+z*sin(theta)+shift*weight,
+        y+roll*x*upper-.35*h*head,z*cos(theta)-x*sin(theta)]
+    })
+  }else for(const side of sides){
     const x=side*.09,z=side*feet*s,lift=.085*max(side*cos(t),0)
     const knee=[x,.235+h+lift*.52,z*.5+lift]
     const ankle=[x,.064+lift,z]
@@ -110,7 +163,7 @@ function human(model,id,t) {
     rod(knight?steel:boot,knee,ankle,.079,.061)
     block(boot,x,.049+lift,z+.026,.11,.098,.16)
   }
-  if(!porter&&!farmer){
+  if(!walking){
     const wave=(foe?.066:.026)*sin(t+.8)
     shape(shaman?'#723d5c':hunter?hide:knight?blue:mage?'#1b365c':'#203b37',[
       [h+(ranger||hunter?.29:.12),.272,.074,wave,foe?-.316+wave:-.245+wave],
@@ -124,7 +177,7 @@ function human(model,id,t) {
     [.779+h,.132,.094,0,lean]],7)
   shape(boot,[[.489+h,.18,.134,0,lean*.5],[.548+h,.18,.134,0,lean*.5]])
   block(brass,.005,.518+h,lean*.5+.136,.071,.056,.02)
-  if(porter||farmer)block(leather,-.157,.46+h,.063,.079,.122,.084)
+  if(walking)block(leather,-.157,.46+h,.063,.079,.122,.084)
   if(robe||ranger||knight){
     shape(shaman?mauve:ranger?'#598052':knight?steel:'#356691',
       [[.667+h,.276,.18,0,lean],[.755+h,.22,.152,0,lean],[.8+h,.129,.115,0,lean]])
@@ -179,14 +232,10 @@ function human(model,id,t) {
   }else{
     shape(skin,[[head-.081,.092,.092,0,faceZ+.018],[head+.064,.13,.126,0,faceZ+.014]])
     shape(boot,[[head-.038,.117,.093,0,lean-.022],[head+.064,.128,.113,0,lean-.009]])
-    if(farmer)shape('#d9a558',[[head+.023,.255,.25,0,faceZ],[head+.049,.235,.231,0,faceZ]],9)
-    shape(farmer?'#e1b869':'#f2ddbd',[[head+.025,.154,.17,0,faceZ],[head+.109,.119,.115,0,lean],
+    shape('#d9a558',[[head+.023,.255,.25,0,faceZ],[head+.049,.235,.231,0,faceZ]],9)
+    shape('#e1b869',[[head+.025,.154,.17,0,faceZ],[head+.109,.119,.115,0,lean],
       [head+.143,.055,.06,0,lean-.005]],7)
     eyes(faceZ+.139)
-    if(!farmer){
-      shape('#ded0ae',[[head+.026,.153,.173,0,faceZ],[head+.055,.156,.176,0,faceZ]],7)
-      rod('#e4d3a8',[0,head+.061,lean-.121],[.049,head+.009,lean-.196],.039,.019)
-    }
   }
   // Arms are posed around the handles and loads, with a free arm counter-
   // swinging the stride whenever possible.
@@ -194,12 +243,36 @@ function human(model,id,t) {
     const shoulder=[side*.186,.698+h,lean]
     const elbow=[side*.242,.549+h,lean-.075*side*s]
     let grip=[side*.241,.42+h,lean+.074-.142*side*s]
-    if(porter&&id==='u0'){
-      elbow[1]=.595+h
-      grip=[side*.258,.721+h,lean+.279]
+    if(builder){
+      if(side===1){
+        // Draw the hammer back, then drive it through the work plane.
+        const a=swing*2.18-.38
+        elbow[1]=.722-swing*.19;elbow[2]=lean+.085
+        grip=[.239,.87-swing*.38,lean+.202+swing*.116]
+        const shaft=q=>[grip[0],grip[1]+q*cos(a),grip[2]+q*sin(a)]
+        rod(oak,shaft(-.081),shaft(.392),.032,.028,6)
+        const [x,y,z]=shaft(.348)
+        const head=q=>[x,y-q*sin(a),z+q*cos(a)]
+        rod(steel,head(-.116),head(.104),.061,.071,5)
+        rod(bright,head(.104),head(.127),.071,.075,5)
+      }else{
+        elbow[2]=.035
+        grip=[-.177,.456+h,.283]
+      }
+    }else if(id==='villager'){
+      const swing=-side*cos(t-.24)
+      elbow[0]=side*.21
+      elbow[1]=.536+h+.018*swing*swing
+      elbow[2]=lean-.03+.053*swing
+      grip=[side*.216,.399+h+.024*swing*swing+.012*swing,lean+.031+.113*swing]
+    }else if(id==='u0'){
+      elbow[1]=.573+h
+      elbow[2]=.135-.014*side*s
+      grip=[side*.254,.699+h,.342]
     }else if(porter){
-      elbow[2]=.149
-      grip=[side*.158,.56+h,lean+.27]
+      elbow[1]=.546+h
+      elbow[2]=.152-.009*side*s
+      grip=[side*.161,.56+h,.311]
     }else if(robe&&side===1){
       grip=shaman?[.399,.598+h,.193+.064*sin(t)]:[.317,.598+h,.167]
     }else if(knight){
@@ -208,7 +281,7 @@ function human(model,id,t) {
       grip=[.323,.59+h,.176]
     }else if(hunter)grip=[side*.124,.599+h,.33+side*.09]
     rod(sleeve,shoulder,elbow,.092,.069)
-    rod(porter||farmer?skin:knight?steel:cloth,elbow,grip,.063,.051)
+    rod(walking?skin:knight?steel:cloth,elbow,grip,.063,.051)
     block(glove,...grip,.094,.101,.093)
     const [x,y,z]=grip
     if(knight&&side===-1){
@@ -272,7 +345,7 @@ function human(model,id,t) {
       rod(ruff,[x-.066,.964+h,-.138],[x-.134,1.065+h,-.138],.011,.035,3)
     }
   }
-  return porter||farmer?.566:foe?.643:.732
+  return walking?humanScale:foe?.643:.732
 }
 
 function wolf({shape,rod,block},t) {

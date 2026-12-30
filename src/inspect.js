@@ -1,6 +1,7 @@
 import { B, biomes, heroes, names, tech } from './catalog.js'
 import { contains } from './game.js'
 import { index, inside } from './world.js'
+import { workProgress } from './freight.js'
 import { action as panelAction } from './panels.js'
 import { symbol } from './symbols.js'
 
@@ -15,7 +16,7 @@ const button = (cmd,label,style='',locked=false,description='') =>
   (description?' aria-label="'+description+'" title="'+description+'"':'')+'>'+label+'</button>'
 const close = '<button class="ix-close" aria-label="Close inspector" data-cmd="i:close">×</button>'
 const head = (art,title,sub) =>
-  '<header>'+symbol(art)+'<div><h3>'+title+'</h3><small>'+sub+'</small></div>'+close+'</header>'
+  '<header>'+symbol(art)+'<div><h3>'+title+'</h3><div class="ix-status">'+sub+'</div></div>'+close+'</header>'
 const meter = (label,value,total,kind='') =>
   row(label,Math.ceil(value)+' / '+total)+'<div class="ix-meter '+kind+'"><div style="width:'+
     Math.max(0,Math.min(value/total*100,100))+'%"></div></div>'
@@ -51,31 +52,81 @@ function stockControl(sim,b,d){
     button('more','+','',target===null,'Raise stock target')+'</div>'
 }
 
+function cycle(sim,b,d,level){
+  const g=sim.g
+  const rate=sim.efficiency*(g.tech.automation && d.input ? 1.25 : 1)*(b.id==='farm' && g.weather===1 ? 1.5 : 1)*(1+(level-1)*.6)
+  return rate>0 ? two(d.sec/rate) : 0
+}
+
 function production(sim,b,d){
   const g=sim.g, key=sim.output(b)
   const output={[key]:sim.yieldOf(b)}
   if(d.extra)output[d.extra]=g.tech.bio0?6:3
-  const rate=sim.efficiency*(g.tech.automation && d.input ? 1.25 : 1)*(b.id==='farm' && g.weather===1 ? 1.5 : 1)*(1+(b.level-1)*.6)
+  const seconds=cycle(sim,b,d,b.level)
   let html=(d.input ? row('Uses',amount(d.input)) : '')+
-    row(rate>0?'Every '+two(d.sec/rate)+'s':'Yield',amount(output))+
+    row(seconds?'Every '+seconds+'s':'Yield',amount(output))+
     '<div class="ix-meter ix-cyan"><div style="width:'+Math.min(100,100*b.progress/d.sec)+'%"></div></div>'
   if(d.input)html+=row('On site',amount(b.store)||'None')+row('In storage',g.stock[key]+' '+names[key])+stockControl(sim,b,d)
   html+=row('For pickup',amount(b.out)||'None')
   return html+(sim.required>g.people ? warn('Worker shortage slows production.'):'')
 }
 
+function damage(sim,b,d,level,hero=false){
+  const bonus=hero ? 1+(b.level-1)*.14+b.path[0]*.22+b.gear*.38 :
+    level*(d.id==='arrow' && sim.g.tech.runes ? 1.6 : 1)*(1+.04*sim.roles[6])
+  return two(d.damage*bonus)
+}
+
 function battle(sim,b,d,hero=false){
   const g=sim.g
-  const bonus=hero ? 1+(b.level-1)*.14+b.path[0]*.22+b.gear*.38 :
-    b.level*(d.id==='arrow' && g.tech.runes ? 1.6 : 1)*(1+.04*sim.roles[6])
   const range=d.range*(g.weather===3?.8:1)+(hero?b.path[1]*.6:0)
   const count=(d.chain||1)+(hero&&b.path[0]>=3?1:0)
   const slow=Math.max(d.slow||0,hero&&b.path[1]>=3?2:0)
-  return row('Attack',two(d.damage*bonus)+' every '+d.delay+'s')+
+  return row('Attack',damage(sim,b,d,b.level,hero)+' every '+d.delay+'s')+
     row('Range',tiles(range))+
     (d.blast?row('Blast radius',tiles(d.blast)):'')+
     (count>1?row('Targets',count):'')+
     (slow?row('Slow',slow+'s'):'')
+}
+
+function delivery(g,b,type){
+  const w=g.workers.find(w=>w.num===b.num && w.type===type && !w.back)
+  if(!w)return '<div class="ix-delivery">Waiting for a porter</div>'
+  if(w.stranded)return '<div class="ix-delivery">Road blocked · Open a gate</div>'
+  const pct=Math.min(99,Math.floor(100*workProgress(w)))
+  const stage=w.labor>0?'Building level '+(b.level+1):'Delivering materials'
+  return '<div class="ix-delivery">'+row(stage,pct+'%')+
+    '<div class="ix-meter"><div style="width:'+pct+'%"></div></div></div>'
+}
+
+function upgrade(sim,b,d){
+  const g=sim.g,lv=b.level,next=lv+1,cost=sim.upgradeCost(b)
+  const compare=(label,stat)=>row(label,stat(lv)+' → <em>'+stat(next)+'</em>')
+  let gains=compare('Max health',level=>d.hp*level)
+  if(d.out){
+    if(cycle(sim,b,d,lv))gains+=compare('Cycle time',level=>cycle(sim,b,d,level)+'s')
+    else gains+=compare('Base speed',level=>100+60*(level-1)+'%')
+  }
+  if(d.damage)gains+=compare('Damage',level=>damage(sim,b,d,level))
+  if(d.source)gains+=compare('Base mana',level=>d.source*level*(b.id==='well'&&g.tech.bio2?1.5:1))
+  if(d.beds)gains+=compare('Housing',level=>d.beds*level)
+  if(d.storage)gains+=compare('Storage',level=>d.storage*level*(g.tech.trade?2:1))
+  const missing=Object.keys(cost).filter(k=>g.stock[k]<cost[k]).map(k=>(cost[k]-g.stock[k])+' '+names[k])
+  const control=b.upgrading ? delivery(g,b,'upgrade') :
+    button('upgrade','Upgrade to '+next+price(g.stock,cost),'primary ix-upgrade',!!missing.length,
+      'Upgrade to level '+next+' for '+amount(cost))+(missing.length?warn('Need '+missing.join(' · ')):'')
+  return '<div class="ix-next">'+gains+control+'</div>'
+}
+
+function buildingStatus(sim,b,d){
+  if(b.plan)return 'Under construction'
+  if(b===sim.hub)return 'Capital'
+  if(!b.upgrading && sim.fx.some(f=>f.k==='upgrade' && f.num===b.num)){
+    return '<strong class="ix-level ix-finished">Level '+b.level+'</strong> Upgrade complete'
+  }
+  const state=b.upgrading?'Upgrading to '+(b.level+1):b.repairing?'Repairing':
+    b.off?'Paused':!b.ok?'No power':d.out?sim.productionStatus(b):''
+  return '<strong class="ix-level">Level '+b.level+(b.level===3?' · Max':'')+'</strong>'+state
 }
 
 function nexus(sim){
@@ -96,12 +147,9 @@ function structure(sim,b){
     return head('m2','Ruins','Structure lost')+text('Rebuild here to restore the settlement.')
   }
   const d=B[b.id],g=sim.g,hub=b===sim.hub
-  const state=b.plan?'Under construction':b.upgrading?'Upgrading':b.repairing?'Repairing':
-    b.off?'Paused':!b.ok?'No power':d.out?sim.productionStatus(b):''
-  let html=head(d.id,d.name,(hub?'Capital':'Level '+b.level)+(state?' · '+state:''))
+  let html=head(d.id,d.name,buildingStatus(sim,b,d))
   if(b.plan){
-    const inTransit=g.workers.some(w=>w.num===b.num && !w.back)
-    return html+text(inTransit?'Supplies en route.':'Waiting for a porter.')+
+    return html+delivery(g,b,'build')+
       row('Materials',amount(d.cost))+button('salvage','Cancel construction','ix-danger')
   }
   html+=meter('Health',b.hp,maxHealth(b),b.hp<maxHealth(b)/3?'ix-low':'')
@@ -122,13 +170,8 @@ function structure(sim,b){
   if(d.source)html+=row('Base generation','+'+d.source*b.level*(b.id==='well' && g.tech.bio2?1.5:1)+' mana')
   if(d.power)html+=row('Power needed',d.power+' mana')
   if(d.reserve)html+=meter('Charge',b.charge,d.reserve,'ix-cyan')
-  if(b.level<3 && !b.upgrading && !b.repairing){
-    const cost=sim.upgradeCost(b)
-    const effect=d.out?'production':d.damage?'damage':d.beds?'housing':d.storage?'storage':d.source?'mana output':''
-    const short=!contains(g.stock,cost)
-    html+=button('upgrade','Upgrade'+price(g.stock,cost),'primary',short,
-      'Increase health'+(effect?' and '+effect:'')+' for '+amount(cost))
-  }
+  if(b.repairing)html+=delivery(g,b,'repair')
+  else if(b.level<3)html+=upgrade(sim,b,d)
   if(confirmation===b){
     html+=warn('Recover stock and 60% of base materials?')+
       group(button('keep','Keep')+button('confirm','Dismantle','ix-danger'))
@@ -197,7 +240,8 @@ function terrain(sim,{x,y}){
   const b=sim.region(x,y),[title,,k,foe,hazard,research]=biomes[b],road=g.roads[i],river=sim.map.ground[i]
   const art=road?'e6':['b7','n3','n6','n5','n7','e0','n10','n9'][b]
   let html=head(art,title,(claimed(sim,{x,y})?'Claimed':'Wilderness')+' · '+x+', '+y)
-  if(road)html+=text('Road · '+(sim.cart?'Triple':'Double')+' porter speed.')+button('unpave','Remove road','ix-danger')
+  if(road&&x===-1&&y===2)html+=text('Gatehouse road · Keep clear for deliveries.')
+  else if(road)html+=text(sim.cart?'Road · Carts move 76% faster.':'Road · Porters walk 30% faster.')+button('unpave','Remove road','ix-danger')
   if(river)html+=text('River · Build a Fishery on the bank.')
   return html+row('Local resource',names[k])+row('Enemy',foe)+text(hazard+'.')+
     row('Field study',research)+(g.tech['bio'+b]?text('Study complete.'):button('research','Research'))

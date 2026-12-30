@@ -4,12 +4,14 @@ import {rift} from './art/rift.js'
 import {hamlet} from './art/hamlet.js'
 import {woodland} from './art/woods.js'
 import {workshop} from './art/workshop.js'
-import {company} from './art/company.js'
+import {company,WALK_STRIDE} from './art/company.js'
 import {riverScene,bridge} from './art/river.js'
 import {Landscapes,elevation,walkingY} from './land.js'
 import {hash,index,inside,river,tile,W} from './world.js'
 import {B,heroes} from './catalog.js'
 import {Surface} from './finish.js'
+import {GroundMarks} from './ground.js'
+import {upgradeSeconds} from './freight.js'
 
 const models=new Map()
 const homes=new Set(['house','farm','lumber','quarry','mine','store','herb','hunt','orchard','fish','camp','bake','mill'])
@@ -55,19 +57,24 @@ function prefab(id,v=0){
    if(id==='shade')return groundShadow()
    if(id==='grass')return tuft()
    if(treeTypes.has(id))return woodland(id,v&3,v>=4)
-   if(id==='shardMine')return workshop('shard')
+   if(id==='shardMine')return workshop('shard',v+1)
    if(id==='bridge')return bridge()
    if(id==='nexus')return keep()
    if(id==='rift')return rift()
-   if(homes.has(id))return hamlet(id)
-   if(id==='cart'||id==='golem'||id==='sky')return hamlet(id)
+   if(homes.has(id)||id==='cart'||id==='golem'||id==='sky')return hamlet(id,v+1)
    if(id==='movingSky'||id==='movingGolem')return company(id==='movingSky'?'sky':'golem',v*Math.PI/4)
    if(!B[id])return company(id,v*Math.PI/4)
-   return workshop(id)
+   return workshop(id,v+1)
  })
 }
 const buildingKey=id=>id==='shard'?'shardMine':id
-export const buildingModel=id=>prefab(buildingKey(id))
+export const buildingModel=(id,level=1)=>prefab(buildingKey(id),level-1)
+const roofs=new WeakMap()
+function roofHeight(id,level){
+ const model=buildingModel(id,level)
+ if(!roofs.has(model))roofs.set(model,new T.Box3().setFromObject(model).max.y)
+ return roofs.get(model)
+}
 const footprints=new Map()
 // An isolated farm can spread out into the meadow. Abutting yards need to
 // fit inside the road grid, including their outside sheds and loading docks.
@@ -131,8 +138,8 @@ class Instances {
    }
  }
 }
-const height=(id)=>({nexus:3.74,citadel:2.34,arrow:1.89,watch:1.9,wall:.82,house:1.24,well:.95,farm:1.88,claim:1.5,wire:.82})[id]||B[id].size
 export class Valley{
+ facing=new WeakMap()
  constructor(el){
    this.render=new T.WebGLRenderer({canvas:el,alpha:false,antialias:true,powerPreference:'high-performance'})
    const gl=this.render.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
@@ -142,6 +149,7 @@ export class Valley{
    this.render.shadowMap.autoUpdate=false
    this.surface=new Surface(this.render)
    this.scene=new T.Scene()
+   this.marks=new GroundMarks(this.scene)
    this.cam=new T.OrthographicCamera(-10,10,6,-6,.1,180)
    this.sun=new T.DirectionalLight(0xffedcd,2.42)
    this.sun.castShadow=true
@@ -261,15 +269,15 @@ export class Valley{
      const angle=id==='wall'||id==='gate'?(S.at.get(i-W)?.id==='wall'||S.at.get(i+W)?.id==='wall'?Math.PI*.5:0):id==='nexus'?0:rand(b.x,b.y)*.28-.14
      if(id!=='road'){
        const key=buildingKey(id)
-       F.put(key,b.x,y,b.y,angle,scale*(b.plan?.67:1),b.plan?0xbba775:b.off?0x999999:0xffffff)
+       F.put(key,b.x,y,b.y,angle,scale*(b.plan?.67:1),b.plan?0xbba775:b.off?0x999999:0xffffff,b.level-1)
        if(id==='farm'&&!b.plan){
-        const m=prefab(id).getObjectByName('sails')
+        const m=buildingModel(id,b.level).getObjectByName('sails')
         const t=new T.Group(),d=m.clone()
         d.layers.set(1);d.castShadow=false;t.add(d);t.position.set(b.x,y,b.y);t.rotation.y=angle;t.scale.setScalar(scale)
         this.extras.add(t);this.rotors.push([b,d])
        }
      }
-     this.picks.push({data:{kind:'building',b},o:b,y,width:id==='nexus'?3.25:Math.max(.8,B[id].size*scale),height:height(id)*scale})
+     this.picks.push({data:{kind:'building',b},o:b,y,width:id==='nexus'?3.25:Math.max(.8,B[id].size*scale),height:id==='road'?.08:roofHeight(id,b.level)*scale*(b.plan?.67:1)})
    }
    F.apply()
    this.render.shadowMap.needsUpdate=true
@@ -277,7 +285,7 @@ export class Valley{
  preview(ui,o){
    if(this.currentGhost)this.currentGhost.visible=false
    const id=ui.tool
-   if(!B[id]||!o||id==='road'||!inside(o.x,o.y))return
+   if(!B[id]||!o||id==='road'||!inside(o.x,o.y)||this.sim.g.roads[index(o.x,o.y)])return
    if(!this.ghosts.has(id)){
      const group=buildingModel(id).clone()
      group.traverse(m=>{
@@ -293,7 +301,7 @@ export class Valley{
    ghost.scale.setScalar(buildingScale(this.sim,id,o.x,o.y))
    ghost.traverse(m=>{if(m.isMesh)m.material.color.setHex(o.error?0xff6e59:0xb9ffad)})
  }
- draw(view,time,ui,cursor){
+ draw(view,time,ui,cursor,point){
    if(view.sim!==this.sim)this.init(view.sim)
    let S=this.sim,g=S.g,seed=g.seed,w=view.w/view.size,h=view.h/view.size
    const rx=w/2+1.5,rz=h/view.pitch/2+4
@@ -340,29 +348,33 @@ export class Valley{
    const put=(id,x,z,rot,k=1,phase=0,lift=0,tint=0xffffff)=>{
      if(Math.abs(x-view.x)>rx||Math.abs(z-view.y)>rz)return
      const y=walkingY(x,z,seed)
-     if(!farUnits)this.moving.put('shade',x+.067,y+.026,z-.026,-.39,k*(id==='u10'?2.8:id==='u7'||id==='u11'?1.75:1))
+     if(!farUnits)this.moving.put('shade',x+.067,y+.026+(lift<.5?lift:0),z-.026,-.39,k*(id==='u10'?2.8:id==='u7'||id==='u11'?1.75:1))
      this.moving.put(id,x,y+lift,z,rot,k,tint,phase)
    }
    const farUnits=view.size<43
    const frame=(n,speed=1)=>farUnits?0:Math.floor(time*11*speed+n)%8
-   if(!g.active){
-    // Off-duty villagers move between the fields and the ford.
-    for(let i=0;i<Math.min(4,S.free);i++){
-      const t=time*.22+i*1.74,x=4.57*Math.sin(t)-2.8
-      const bend=Math.exp(-((x+3)**4)/5)
-      const z=2-bend*.98+Math.sin(t)*.09
-      const a=Math.atan2(1,.784*(x+3)**3*bend)+(Math.cos(t)<0?Math.PI:0)
-      put('villager',x,z,a,.84,frame(i,.65))
-    }
-   }
-   for(let worker of g.workers){
-     const at=view.position(worker)
-     const prev=tile(worker.path[worker.step-1]),next=tile(worker.path[worker.step])
-     let a=Math.atan2(next.x-prev.x,next.y-prev.y)
-     const cargo=worker.cargo||{}
-     let id=worker.mode==='walk'?(worker.back||worker.type==='build'?cargo.wood?'u0':cargo.stone||cargo.ironore?'ore':'sack':'villager'):worker.mode==='cart'?'u11':worker.mode
-     put(id==='sky'?'movingSky':id==='golem'?'movingGolem':id,at.x,at.y,a,1,frame(worker.num||0),id==='sky'?1.55:0)
-     if(id==='u11')put('villager',at.x+.54*Math.sin(a),at.y+.54*Math.cos(a),a,1,frame(0))
+   for(const w of g.workers){
+     const at=view.position(w),next=w.path[Math.min(w.step,w.path.length-1)]||at
+     const prev=w.path[Math.max(0,Math.min(w.step-1,w.path.length-2))]||at
+     const idle=w.rest>0||w.labor>0||w.stranded
+     const target=idle&&w.destination?w.destination:next,from=idle?at:prev
+     const angle=Math.atan2(target.x-from.x,target.y-from.y)
+     const pose=this.facing.get(w)||{yaw:angle,t:time}
+     const delta=angle-pose.yaw
+     const turn=1-Math.exp(-14*Math.max(0,time-pose.t))
+     pose.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*turn
+     pose.t=time;this.facing.set(w,pose)
+     const t=Math.min(1,Math.hypot(at.x-prev.x,at.y-prev.y)/(Math.hypot(next.x-prev.x,next.y-prev.y)||1))
+     const lift=(prev.h||0)*(1-t)+(next.h||0)*t
+     const cargo=w.cargo||{}
+     const load=w.labor>0?'builder':cargo.wood?'u0':cargo.stone||cargo.ironore?'ore':Object.values(cargo).some(Boolean)?'sack':'villager'
+     const id=w.mode==='walk'?load:w.mode==='cart'?'u11':w.mode==='sky'?'movingSky':'movingGolem'
+     const phase=farUnits?2:id==='builder'?Math.floor((upgradeSeconds-w.labor)*16)%8:idle?2:Math.floor((at.walked||0)*8/WALK_STRIDE)%8
+     // Passing space on a road narrows to the width of the gatehouse stair.
+     const road=g.roads[index(Math.round(at.x),Math.round(at.y))]
+     const lane=w.mode!=='walk'||idle?0:lift>0?.077:road?.15:.042
+     pose.lane=pose.lane==null?lane:pose.lane+(lane-pose.lane)*turn
+     put(id,at.x+pose.lane*Math.cos(pose.yaw),at.y-pose.lane*Math.sin(pose.yaw),pose.yaw,1,phase,id==='movingSky'?1.55:lift)
    }
    for(let h of g.heroes){
      const at=view.position(h)
@@ -376,6 +388,7 @@ export class Valley{
    }
    this.moving.apply()
    this.preview(ui,cursor)
+   this.marks.draw(view,time,ui,point,cursor)
    this.surface.show(this.scene,this.cam)
  }
 }

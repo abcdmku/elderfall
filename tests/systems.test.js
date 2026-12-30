@@ -14,6 +14,12 @@ const load = sim => new Game(JSON.parse(sim.save()))
 function advance(sim, seconds) {
   for (let i = 0; i < Math.round(seconds * 20); i++) sim.tick(.05)
 }
+// Travel time depends on the actual lane through the settlement. Bound each
+// leg in simulation ticks so stalled crews fail even if the game clock stops.
+function advanceUntil(sim, event, ready, seconds = 30) {
+  for (let i = 0; i < seconds * 20 && !ready(); i++) sim.tick(.05)
+  assert.ok(ready(), 'Timed out after ' + seconds + 's waiting for ' + event)
+}
 // Install isolated test fixtures without waiting for unrelated research or delivery.
 function install(sim, id, x, y) {
   const b = sim.create(id, x, y)
@@ -84,7 +90,7 @@ test('a claim depends on delivery and shrinks on destruction while explored land
   assert.ok(sim.place('claim', 6, 0))
   assert.equal(sim.g.stock.stone, before - B.claim.cost.stone)
   assert.equal(sim.claim[far], 0)
-  advance(sim, 5)
+  advanceUntil(sim, 'claim stone delivery', () => !sim.at.get(index(6, 0)).plan)
   assert.equal(sim.claim[far], 1)
   assert.equal(sim.issue('house', 10, 0), '')
   sim.remove(sim.at.get(index(6, 0)), false)
@@ -101,22 +107,26 @@ test('manual gathering needs a round trip and its cooldown survives a save', () 
   assert.equal(sim.g.stock.ironore, before)
   const restored = load(sim)
   assert.ok(restored.gather(restored.nodes.get(i)))
-  advance(restored, 15)
-  assert.ok(restored.g.stock.ironore > before)
+  advanceUntil(restored, 'pickup at the ore deposit', () => restored.g.workers[0]?.back)
+  assert.equal(restored.g.stock.ironore, before)
+  assert.equal(restored.g.workers[0].cargo.ironore, 6)
+  advanceUntil(restored, 'ore delivery', () => !restored.g.workers.length)
+  assert.equal(restored.g.stock.ironore, before + 6)
+  advanceUntil(restored, 'gather cooldown', () => restored.g.time >= restored.nodes.get(i).available, 12)
   assert.equal(restored.gather(restored.nodes.get(i)), '')
 })
 
 test('cancelling a build recalls materials once, both before and after a crew leaves', () => {
-  for (const delay of [0, .8]) {
+  for (const departed of [false, true]) {
     const sim = fresh()
     const { wood, stone } = sim.g.stock
     assert.equal(sim.place('store', 5, 2), '')
     const plan = sim.at.get(index(5, 2))
-    advance(sim, delay)
+    if (departed) advanceUntil(sim, 'builder departure', () => sim.g.workers[0]?.walked > .5, 5)
     assert.ok(plan.plan)
     sim.remove(plan, true)
     sim.remove(plan, true)
-    advance(sim, 10)
+    advanceUntil(sim, 'builder return', () => !sim.g.workers.length && !sim.g.orders.length)
     assert.equal(sim.g.stock.wood, wood)
     assert.equal(sim.g.stock.stone, stone)
     assert.equal(sim.g.workers.length, 0)
@@ -130,16 +140,22 @@ test('a powered gate shortens freight routes and disconnecting it restores the l
   install(sim, 'portal', 15, 1)
   assert.deepEqual(sim.pathTo(16, 2), original)
   const well = install(sim, 'well', 15, 2)
-  assert.ok(sim.pathTo(16, 2).length < original.length)
+  const shortcut = sim.pathTo(16, 2)
+  assert.ok(shortcut.length < original.length)
+  assert.ok(shortcut.some(p => p.warp))
   const stock = sim.g.stock.wood
   sim.g.orders.push({ type: 'gather', x: 16, y: 2, cargo: { wood: 8 } })
-  advance(sim, 1)
-  assert.ok(sim.g.workers[0].back)
+  advanceUntil(sim, 'pickup beyond the portal', () => sim.g.workers[0]?.back, 12)
+  assert.equal(sim.g.workers[0].cargo.wood, 8)
+  assert.ok(sim.g.workers[0].x > 15)
   sim.remove(well, false)
   assert.deepEqual(sim.pathTo(16, 2), original)
   advance(sim, 1)
   assert.ok(sim.g.workers[0].x > 10)
-  advance(sim, 20)
+  advanceUntil(sim, 'land crossing after the power cut', () => sim.g.workers[0]?.x <= 10)
+  assert.ok(sim.g.workers[0].x > 9)
+  assert.equal(sim.g.stock.wood, stock)
+  advanceUntil(sim, 'return without the portal', () => !sim.g.workers.length)
   assert.equal(sim.g.stock.wood, stock + 8)
 })
 
@@ -148,7 +164,7 @@ test('paving and unpaving change routing costs only after the road is available'
   const i = index(2, -2)
   assert.equal(sim.place('road', 2, -2), '')
   assert.ok(!sim.g.roads[i])
-  advance(sim, 3)
+  advanceUntil(sim, 'road completion', () => !sim.at.has(i))
   assert.ok(sim.g.roads[i])
   assert.ok(sim.issue('road', 2, -2))
   sim.makeRoute()
@@ -158,7 +174,7 @@ test('paving and unpaving change routing costs only after the road is available'
   assert.ok(sim.costs[i] > paved)
 })
 
-test('repair and upgrade orders take effect on delivery even after a save', () => {
+test('repairs take effect on delivery and upgrades require on-site work even after a save', () => {
   const sim = fresh()
   const tower = install(sim, 'arrow', 3, -1)
   tower.hp = 10
@@ -168,12 +184,16 @@ test('repair and upgrade orders take effect on delivery even after a save', () =
   assert.equal(tower.hp, 10)
   const restored = load(sim)
   const b = restored.byId.get(tower.num)
-  advance(restored, 3)
+  advanceUntil(restored, 'tower repair', () => !b.repairing)
   assert.equal(b.hp, B.arrow.hp)
   assert.equal(b.repairing, false)
   restored.upgrade(b)
   assert.equal(b.level, 1)
-  advance(restored, 3)
+  assert.ok(b.upgrading)
+  advanceUntil(restored, 'upgrade crew arrival', () => restored.g.workers.some(w => w.num === b.num && w.labor > 0))
+  advance(restored, 1)
+  assert.equal(b.level, 1)
+  advanceUntil(restored, 'tower upgrade', () => !b.upgrading, 1)
   assert.equal(b.level, 2)
   assert.equal(b.hp, B.arrow.hp * 2)
 })
@@ -183,7 +203,7 @@ test('a save with ore in transit resumes exactly once and preserves the workshop
   sim.study('mining')
   assert.equal(sim.place('smelt', 4, 1), '')
   assert.equal(sim.place('farm', -3, -2), '')
-  for (let i = 0; i < 160 && !sim.g.workers.some(w => w.cargo.ironore); i++) sim.tick(.05)
+  advanceUntil(sim, 'ore dispatch', () => sim.g.workers.some(w => w.cargo.ironore))
   assert.ok(sim.g.workers.some(w => w.cargo.ironore > 0))
   assert.equal(sim.g.stock.ironingots, 0)
   const restored = load(sim)
@@ -204,7 +224,7 @@ test('storage limits delivery and a new warehouse lets buffered goods move again
   assert.ok(quarry.out.stone > 0)
   const oldLimit = sim.storage
   install(sim, 'store', 4, -1)
-  advance(sim, 15)
+  advanceUntil(sim, 'quarry delivery', () => sim.g.stock.stone > oldLimit)
   assert.ok(sim.g.stock.stone > oldLimit)
   assert.ok(sim.g.stock.stone <= sim.storage)
 })
@@ -214,9 +234,10 @@ test('losing a warehouse during a haul preserves overflow until space is availab
   const store = sim.g.builds.find(b => b.id === 'store')
   sim.g.stock.wood = B.nexus.storage - 2
   sim.g.orders.push({ type: 'gather', x: 4, y: 0, cargo: { wood: 8 } })
-  advance(sim, 1)
+  advanceUntil(sim, 'wood pickup before warehouse loss', () => sim.g.workers[0]?.back)
+  assert.equal(sim.g.workers[0].cargo.wood, 8)
   sim.remove(store, false)
-  advance(sim, 5)
+  advanceUntil(sim, 'overflow delivery', () => !sim.g.workers.length)
   assert.equal(sim.g.stock.wood, sim.storage)
   assert.equal(sim.hub.out.wood, 6)
   sim.g.stock.wood -= 4
@@ -232,7 +253,10 @@ test('only one porter reserves the last warehouse slot across competing producer
   sim.dispatch()
   sim.dispatch()
   assert.equal(sim.g.workers.length, 1)
-  advance(sim, 12)
+  advanceUntil(sim, 'last reserved slot to fill', () => {
+    assert.ok(sim.g.workers.length <= 1, 'another porter claimed the same slot')
+    return !sim.g.workers.length
+  })
   assert.equal(sim.g.stock.wood, sim.storage)
   assert.ok(!sim.hub.out.wood)
 })

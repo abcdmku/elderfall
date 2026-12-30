@@ -26,6 +26,7 @@
   <nav id="rail" aria-label="Kingdom"></nav>
   <nav id="clock" aria-label="Time and settings"></nav>
  </header>
+ <section id="objective" aria-label="Campaign objective"></section>
  <section id="waves"></section>
  <div id="atlas">
   <canvas id="mini" aria-label="Continent map"></canvas>
@@ -42,6 +43,6 @@
 <div id="veil" hidden><section id="dialog" role="dialog" aria-modal="true" class="panel"><button id="dismiss" data-cmd="close" aria-label="Close"></button><div id="content"></div></section></div>
 <div id="notifications" aria-live="polite"></div>
 <div id="tooltip" class="panel" hidden></div>
-<div id="load"><h1>Elderfall</h1><p>Charting the valley…</p></div>
+<p id="failure" role="alert" hidden>Could not load the realm. Enable WebGL 2 and reload.</p>
 <script type="module" src="src/main.js"></script>
 </body></html>

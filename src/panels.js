@@ -192,9 +192,26 @@ function freight(sim){
     (queue.length?section('Awaiting Pickup')+queue.join(''):'')
 }
 
+const supplies={6:'ironingots',10:'steel',11:'arcaneink',13:'runicplates',16:'artifactcomponents',17:'worldseed'}
+
+export function campaignStep(sim){
+  const {g}=sim
+  if(g.lost||g.won)return {text:g.won?'Continent restored':'Kingdom fallen',cmd:'end'}
+  if(g.active)return {text:'Defend the Nexus',cmd:'locate'}
+  const i=quests.findIndex((_,n)=>!g.done.includes(n))
+  const [,text,id]=quests[i]||[]
+  if(typeof id==='string'){
+    const plan=g.builds.find(b=>b.id===id&&b.plan)
+    if(plan)return {text:'Building '+B[id].name,cmd:'site:'+plan.num}
+    return {text,cmd:'pick:'+id,build:id}
+  }
+  if(supplies[i])return {text,cmd:'p:material:'+supplies[i]}
+  const route={3:'locate',8:'research',9:'population',14:'p:open:tech:rift',15:'rifts',18:'rifts',19:'site:'+sim.hub.num}
+  return {text:text||'Campaign',cmd:route[i]||'quests'}
+}
+
 function objectives(sim){
   const {g}=sim
-  const supplies={6:'ironingots',10:'steel',11:'arcaneink',13:'runicplates',16:'artifactcomponents',17:'worldseed'}
   const route={
     8:link('research','Research'),9:link('population','Citizens'),
     14:link('tech:rift','Arcane'),15:link('rifts','Portals'),18:link('rifts','Portals'),

@@ -41,6 +41,7 @@ function texture(canvas){
 function canvas(n){
  return Object.assign(document.createElement('canvas'),{width:n,height:n})
 }
+export const landSteps=7
 const extent=12,texels=48
 // A seed has the same brush grain on every landscape chunk. Composite it
 // once and share the transparent sheet across all visible regions.
@@ -79,12 +80,12 @@ function backdrop(sim,x0,z0,grain){
 }
 // Calculate only the road segments which can touch this chunk. Include
 // adjacent tiles because a building can turn an endpoint into a junction.
-function localPaths(sim,x0,z0){
+function localPaths(sim,x0,z0,size=extent){
  const roads=sim.g.roads
  const edges=[]
  const has=(x,y)=>inside(x,y)&&(roads[index(x,y)]||sim.at.has(index(x,y)))
- for(let y=Math.max(-R,z0-1);y<=Math.min(R,z0+extent+1);y++)
- for(let x=Math.max(-R,x0-1);x<=Math.min(R,x0+extent+1);x++){
+ for(let y=Math.max(-R,z0-1);y<=Math.min(R,z0+size+1);y++)
+ for(let x=Math.max(-R,x0-1);x<=Math.min(R,x0+size+1);x++){
    const i=index(x,y)
    if(!roads[i])continue
    let linked=false
@@ -95,19 +96,37 @@ function localPaths(sim,x0,z0){
      linked=true
      const j=index(x+dx,y+dy)
      if(j<i&&roads[j])continue
-     if(Math.max(x,x+dx)<x0||Math.min(x,x+dx)>x0+extent||
-        Math.max(y,y+dy)<z0||Math.min(y,y+dy)>z0+extent)continue
+     if(Math.max(x,x+dx)<x0||Math.min(x,x+dx)>x0+size||
+        Math.max(y,y+dy)<z0||Math.min(y,y+dy)>z0+size)continue
      edges.push([i,j])
    }
-   if(!linked&&x>=x0&&y>=z0&&x<=x0+extent&&y<=z0+extent)edges.push([i,i])
+   if(!linked&&x>=x0&&y>=z0&&x<=x0+size&&y<=z0+size)edges.push([i,i])
  }
  return edges
 }
+function knot(x,y){
+ return [x+.17*Math.sin(y*1.6)*Math.min(1,Math.abs(x+7)/3),y+.21*Math.sin(x*1.37)*clamp((x+6)/3,0,1)]
+}
+// A curved diagonal can clip the corner of a neighboring tile. Hit-test
+// the painted trail as well as the reserved cells for both tap and hover.
+export function buildCell(sim,p){
+ const x=Math.round(p.x),y=Math.round(p.y),cell={x,y}
+ if(!inside(x,y)||sim.g.roads[index(x,y)]||sim.at.has(index(x,y)))return cell
+ if(Math.abs(p.x-x)<.15&&Math.abs(p.y-y)<.15)return cell
+ for(const [i,j] of localPaths(sim,x-1,y-1,2)){
+   const a=tile(i),b=tile(j)
+   const [ax,ay]=knot(a.x,a.y),[bx,by]=knot(b.x,b.y)
+   const dx=bx-ax,dy=by-ay
+   const t=clamp(((p.x-ax)*dx+(p.y-ay)*dy)/(dx*dx+dy*dy||1),0,1)
+   const bend=2*t*(1-t)
+   if(Math.hypot(p.x-ax-dx*t-.06*bend,p.y-ay-dy*t-.09*bend)<.245){
+     return t>.5&&sim.g.roads[j]?b:a
+   }
+ }
+ return cell
+}
 function paths(c,segments){
  if(!segments.length)return
- function knot(x,y){
-   return [x+.17*Math.sin(y*1.6)*Math.min(1,Math.abs(x+7)/3),y+.21*Math.sin(x*1.37)*clamp((x+6)/3,0,1)]
- }
  const edges=segments.map(([i,j])=>{
    const a=tile(i),b=tile(j)
    return [i,a,b,...knot(a.x,a.y),...knot(b.x,b.y)]
@@ -146,7 +165,7 @@ export class Landscapes {
  }
  make(x,z){
    const bg=backdrop(this.sim,x,z,this.grain),surface=canvas(bg.width)
-   const geo=new T.PlaneGeometry(extent,extent,84,84).rotateX(-Math.PI*.5)
+   const geo=new T.PlaneGeometry(extent,extent,extent*landSteps,extent*landSteps).rotateX(-Math.PI*.5)
    const pos=geo.attributes.position
    for(let i=0;i<pos.count;i++)pos.setY(i,elevation(x+extent/2+pos.getX(i),z+extent/2+pos.getZ(i),this.sim.g.seed))
    geo.computeVertexNormals()

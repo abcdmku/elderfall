@@ -84,11 +84,13 @@ function builder(seed){
   return {rand,place,tri,quad,wash,shape,box,post,rock,stick,finish}
 }
 
-export function hamlet(id){
+export function hamlet(id,level=1){
   const group=new T.Group()
   const kit=builder([...id].reduce((s,k)=>s*5+k.charCodeAt(0),1))
   const {rand,place,tri,quad,wash,shape,box,post,rock,stick}=kit
   const smallBarn=id==='farm'
+  const expanded=level>=2, master=level>=3
+  const clay=[0x753b32,0xb45b3e,0xd48a5c,0x91402e,0xbe634b]
   // Gabled roof along Z, flared courses of slate with irregular offsets.
   function roof(w,d,y,h,tiles=slate,front=wall,over=.075){
     const x=w/2,z=d/2,span=x+over,len=z+over,rise=h+over*.83
@@ -232,6 +234,8 @@ export function hamlet(id){
   }
   function cottage(w,d,y,h,tiles=slate,material=wall,dormer=false){
     const x=w*.5,z=d*.5
+    const loft=master&&['house','store','mill','bake'].includes(id)
+    if(loft)y+=.324
     box(stone,0,.04,0,w+.035,.18,d+.032)
     box(material,0,y*.5+.056,0,w,y-.106,d)
     box(beam,0,.142,0,w+.038,.029,d+.039)
@@ -247,6 +251,22 @@ export function hamlet(id){
         if(y>.59)box(oak,0,.489,0,d,.033,.042)
         if(!smallBarn)for(let k=0;k<5;k++)box(beam,(k-2)*d*.2,y-.072,.035,.026,.043,.085,.091)
       })
+    }
+    if(loft){
+      // The original foundation carries a jettied floor; only the roof moves up.
+      const floor=y-.307
+      box(oak,0,floor,0,w+.124,.061,d+.109)
+      box(0xf3ddb1,0,floor+.151,0,w+.058,.261,d+.057)
+      for(let k of [-1,1]){
+        box(beam,k*x,floor+.151,z+.038,.061,.282,.056)
+        for(const a of [-1,1]){
+          const u=k*(x-.064),v=a*(z-.037)
+          stick(beam,[u,floor-.109,v-.12*a],[u,floor-.022,v+.078*a],.035)
+          place(k*x,0,0,k*pi/2,1,()=>windowPane(z*.54*a,floor+.14,.034,.12,.14))
+        }
+        windowPane(k*(x*.496),floor+.148,z+.035,.129,.146,true,true)
+      }
+      box(beam,0,floor+.15,z+.043,.04,.29,.041)
     }
     roof(w,d,y,h,tiles,material)
     if(h>.32)windowPane(0,y+h*.31,z+.014,.109,.141,true,w>.62)
@@ -603,6 +623,159 @@ export function hamlet(id){
     for(let k=0;k<2;k++)post(iron,.514,.18+k*.044,.124,.042,.027,.042,7)
   }
 
+  // Upgraded work yards use the same pitched construction, but lighter knee
+  // braces than a house. Keep the posts and collisions inside the existing lot.
+  function bay(x,z,w,d,y,h,option={}){
+    place(x,0,z,option.angle||0,1,()=>{
+      const bottom=option.bottom||0,mid=(y+bottom)/2
+      if(option.closed){
+        box(option.closed,0,mid,0,w-.017,y-bottom,d-.017)
+        if(bottom===0)box(stone,0,.092,0,w+.023,.213,d+.019)
+        else box(beam,0,bottom,0,w+.053,.044,d+.061)
+        const wh=Math.min(.187,(y-bottom)*.47)
+        windowPane(0,y-wh*.88,d*.5,.132,wh)
+        for(let j=0;j<3;j++)box(beam,(j-1)*w*.231,mid,-d*.5,.025,y-bottom,.025)
+      }
+      for(const a of [-1,1]){
+        for(const b of [-1,1])box(beam,a*w*.5,mid,b*d*.5,.049,y-bottom,.05)
+        box(oak,a*w*.5,y-.028,0,.036,.061,d+.076)
+        stick(oak,[a*w*.5,y-.192,d*.5],[a*w*.17,y,d*.5],.032)
+      }
+      roof(w,d,y,h,option.tiles||clay,option.closed||plank,.043)
+    })
+  }
+  function hoist(x,z,y,span){
+    place(x,0,z,0,1,()=>{
+      const side=span>0?1:-1
+      box(beam,0,y/2,0,.074,y,.085)
+      box(oak,span*.37,y-.024,0,Math.abs(span)*1.37,.077,.084)
+      stick(plank,[0,y-.346,0],[span*.785,y-.056,0],.043)
+      box(iron,0,y-.193,0,.093,.044,.095)
+      const mid=y-.34
+      wheel(0,mid,.071,.107)
+      stick(iron,[span,y-.03,0],[span,mid,0],.015)
+      for(const s of [-1,1])stick(beam,[span,mid,0],[span+s*.092,mid-.147,0],.012)
+      box(plank,span,mid-.167,0,.222,.034,.173)
+      box(iron,span,y-.046,0,.056,.093,.092)
+      box(stone,side*-.079,y-.142,0,.108,.174,.109)
+    })
+  }
+  function loft(x,z,top,tiles){
+    place(x,0,z,0,1,()=>{
+      for(const s of [-1,1]){
+        for(const k of [-1,1])box(beam,s*.154,top/2,k*.136,.055,top,.055)
+        stick(oak,[s*.154,.132,.137],[-s*.154,top-.375,.137],.03)
+      }
+      box(oak,0,top-.324,0,.529,.065,.451)
+      box(plank,0,top-.249,0,.503,.102,.417)
+      bay(0,0,.387,.354,top,.242,{bottom:top-.31,tiles})
+      post(iron,0,top-.174,.1,.062,.081)
+      box(glass,0,top-.144,.122,.076,.066,.062)
+      for(let i=0;i<6;i++)box(plank,.198,.116+i*.153,0,.038,.03,.257)
+    })
+  }
+  function kiln(x,z,y){
+    place(x,0,z,0,1,()=>{
+      post(0x976553,0,.263,0,.24,.549,.203,8)
+      post(0xb56841,0,.625,0,.232,.209,.133,8)
+      box(shade,0,.218,.201,.282,.24,.056)
+      box(0xce5724,0,.173,.232,.209,.149,.019)
+      box(glass,0,.151,.245,.158,.081,.012)
+      stack(0,0,y,.173)
+      box(brick,0,.821,0,.172,.309,.172)
+      box(sill,0,.776,0,.201,.039,.201)
+    })
+  }
+  function grainStore(){
+    // The windshaft feeds the round grain bin via an enclosed auger.
+    const x=.951,z=-.258
+    post(stone,x,.474,z,.289,1.033,.267,10)
+    post(sill,x,.793,z,.28,.496,.269,10)
+    for(let k=0;k<10;k++){
+      const a=k*pi/5
+      box(oak,x+.278*Math.sin(a),.785,z+.278*Math.cos(a),.024,.513,.027,0,a)
+    }
+    for(let h of [.532,.963])post(beam,x,h,z,.29,.053,.29,10,true)
+    post(clay[0],x,1.057,z,.355,.079,.301,10)
+    post(clay[1],x,1.224,z,.323,.288,.054,10)
+    post(clay[2],x,1.359,z,.073,.049,.032,10)
+    if(!master)return
+    stick(plank,[.19,1.093,.047],[x,.802,z+.063],.132)
+    stick(beam,[.19,1.165,.047],[x,.87,z+.063],.051,.158)
+    // Leave the front of the maintenance walk open for the turning sails.
+    for(let j=1;j<10;j++){
+      const a=j*pi/5
+      const p=(r,y,theta=a)=>[Math.sin(theta)*r,y,Math.cos(theta)*r]
+      box(plank,...p(.357,.627),.296,.042,.159,0,a)
+      stick(beam,p(.309,.404),p(.426,.618),.032)
+      stick(beam,p(.416,.633),p(.416,.812),.028)
+      if(j<9)stick(oak,p(.416,.811),p(.416,.811,a+pi/5),.034)
+    }
+    for(let j=0;j<3;j++){
+      const dx=-.494-j*.101,dz=-.036+j*.126
+      post(0xcb8534,dx,.171,dz,.137,.371,.106,8)
+      post(0xfad471,dx,.439,dz,.147,.196,.025,8)
+      post(beam,dx,.249,dz,.131,.024,.128,8,true)
+    }
+  }
+  function rack(x,z,dry){
+    place(x,0,z,.07,1,()=>{
+      for(let k of [-1,1])box(beam,.225*k,.35,0,.048,.755,.041)
+      for(let h of [.42,.689]){
+        box(oak,0,h,0,.531,.039,.039)
+        for(let k=0;k<5;k++){
+          const a=(k-2)*.08
+          post(dry?0xce9873:green[k%2],a,h-.091,0,.049,.156,.014,5)
+          rock(dry?0xbd7661:0xb274a3,a,h-.148,0,.041,.062,.038,true)
+        }
+      }
+    })
+  }
+  function freightUpgrade(){
+    if(id==='cart'){
+      place(.444,0,-.231,.286,1,()=>{
+        bay(0,0,.282,.441,.861,.241,{closed:0xc69156})
+        wheel(.032,.417,.292,.198)
+      })
+      if(master){
+        // Covered wagon canvas stretched over bent hoops.
+        place(.298,0,.27,.407,1,()=>{
+          for(let j=0;j<6;j++){
+            const p=(k,x)=>[x,.403+Math.sin(k*pi/6)*.206,Math.cos(k*pi/6)*.164]
+            quad(j%2===0?0xffdeae:0xf0c58e,p(j,-.231),p(j,.231),p(j+1,.231),p(j+1,-.231))
+            for(let k of [-1,0,1])stick(oak,p(j,k*.229),p(j+1,k*.229),.017)
+          }
+        })
+        hoist(-.552,.013,1.228,.346)
+      }
+    }else if(id==='golem'){
+      kiln(-.478,-.286,1.363)
+      if(master){
+        // Tall gantry to lower heavy sections straight onto the assembly bench.
+        for(const s of [-1,1]){
+          box(iron,s*.418,1.251,-.07,.067,.606,.078)
+          stick(iron,[s*.42,1.206,-.065],[s*.234,1.518,-.065],.041)
+        }
+        box(oak,0,1.474,-.063,1.163,.112,.117)
+        box(iron,0,1.532,-.064,1.19,.039,.133)
+        wheel(.343,1.357,.015,.194)
+        stick(shade,[.199,1.44,.093],[.024,1.175,.152],.018)
+        bay(.447,-.193,.233,.343,.88,.16,{closed:0xcd955a,tiles:slate})
+      }
+    }else{
+      bay(.316,.297,.442,.382,.554,.222,{angle:-.13})
+      if(master){
+        loft(-.412,-.36,1.635,moss)
+        for(let s of [-1,1]){
+          box(beam,-.405,.82,-.14+s*.182,.052,.881,.061)
+          stick(beam,[-.48,1.345,-.22+s*.112],[.109,1.651,-.17+s*.101],.043)
+        }
+        box(oak,.084,1.654,-.156,.188,.073,.342)
+        for(const a of [-1,1])stick(beam,[.114,1.635,-.151+a*.142],[.128,1.165,-.105+a*.221],.017)
+      }
+    }
+  }
+
   switch(id){
     case 'cart':place(0,0,.05,0,.925,cartwright);break
     case 'golem':place(0,0,-.008,-.328,.96,liftingFrame);break
@@ -611,7 +784,7 @@ export function hamlet(id){
       place(millX,0,millZ,millYaw,1,()=>{
         windmill()
         place(.452,0,.816,0,1,wheat)
-        place(.88,0,.073,0,.68,()=>{
+        place(.88,0,expanded?.213:.073,0,expanded?.61:.68,()=>{
           cottage(.756,.599,.414,.314)
           door(.04,.3,.29)
         })
@@ -620,6 +793,7 @@ export function hamlet(id){
         garden(-.329,.693,7,flax)
         garden(1.32,1.139,7,0xe48c67)
         garden(.09,1.199,5,flax)
+        if(expanded)grainStore()
       })
       break
     case 'house':
@@ -628,7 +802,7 @@ export function hamlet(id){
         door(.069,.389)
         windowPane(-.218,.326,.39)
         canopy(.067,.463,.404,.336,.171)
-        stack(-.185,-.16,1.168)
+        stack(-.185,-.16,master?1.492:1.168)
         box(beam,-.252,.095,.456,.292,.127,.13)
         place(-.265,.096,.459,0,.879,()=>herbs(0,0,7,0xe5827d))
         cask(.511,.166)
@@ -640,6 +814,17 @@ export function hamlet(id){
         }
         for(let i=0;i<5;i++){
           box(i%2?sill:0xb19d88,.397,.078,(i-2)*.128,.024,.071,.112)
+        }
+        if(expanded){
+          bay(.542,-.039,.374,.524,.594,.249,{closed:0xe1c091})
+          box(beam,.539,.23,.249,.346,.091,.126)
+          herbs(.554,.257,4,0xe98b7d)
+        }
+        if(master){
+          box(plank,0,.574,.493,.762,.053,.206)
+          for(let j=-3;j<=3;j++)box(beam,j*.113,.661,.581,.022,.171,.024)
+          box(oak,0,.748,.581,.746,.03,.029)
+          for(let side of [-1,1])stick(beam,[side*.268,.394,.411],[side*.268,.577,.549],.031)
         }
       })
       break
@@ -670,6 +855,16 @@ export function hamlet(id){
           const a=.25+(rand()-.5)*.49,b=.533+(rand()-.5)*.27
           box(j%2?end:plank,a,.011,b,.03+rand()*.071,.015,.021,0,rand()*pi)
         }
+        if(expanded){
+          hoist(-.53,.267,1.153,.441)
+          logs(-.568,-.079,.381)
+        }
+        if(master){
+          bay(.536,-.041,.32,.514,.819,.232)
+          wheel(.536,.529,.245,.19)
+          for(let i=0;i<6;i++)box(i%2?plank:end,.561,.326+i*.045,.019,.229,.04,.609)
+          stick(iron,[.542,.653,.225],[.542,.349,.235],.031)
+        }
       })
       break
     case 'store':
@@ -691,7 +886,16 @@ export function hamlet(id){
         for(const k of [-1,1])box(oak,-.132,.27,.602+k*.102,.392,.049,.021)
         for(let k=0;k<5;k++)box(k%2?plank:oak,-.27+k*.069,.155,.697,.064,.154,.019)
         place(.174,.01,.525,.14,.63,()=>cask(0,0))
-        stack(.267,-.179,1.08,.109)
+        stack(.267,-.179,master?1.404:1.08,.109)
+        if(expanded){
+          bay(-.551,-.044,.368,.629,.679,.224,{closed:0xbe945e})
+          crate(-.56,.402,.191)
+          crate(-.552,.404,.387)
+        }
+        if(master){
+          place(.474,0,.36,-.84,1,()=>hoist(0,0,1.117,.336))
+          box(beam,0,.569,.427,.961,.054,.096)
+        }
       })
       break
     case 'quarry':
@@ -725,6 +929,31 @@ export function hamlet(id){
           cask(.466,.252)
         }
         herbs(-.547,.198,3,flax)
+        if(expanded&&quarry){
+          bay(-.366,.021,.461,.481,.701,.23,{tiles:slate})
+          wheel(-.379,.471,.28,.179)
+          for(let i=0;i<5;i++)box(i%2?sill:stone,-.266+i%2*.217,.178+Math.floor(i/2)*.131,.427,.209,.123,.159)
+        }
+        if(expanded&&!quarry){
+          bay(.399,-.029,.338,.407,.74,.247,{closed:plank})
+          wheel(.431,.437,.229,.193)
+          place(-.35,0,.296,.1,.663,()=>crate(0,0))
+        }
+        if(master){
+          const dx=quarry?-.174:-.216
+          place(dx,.064,-.2,quarry?-.736:-.176,1,()=>{
+            for(let s of [-1,1]){
+              stick(beam,[s*.31,.177,-.153],[s*.135,1.238,0],.086)
+              stick(beam,[s*.31,.177,.26],[s*.135,1.238,0],.067)
+              box(oak,0,.84,s*.061,.499,.057,.076)
+              stick(shade,[.2*s,.941,.14],[.086*s,1.293,.172],.019)
+            }
+            box(beam,0,1.18,0,.485,.097,.135)
+            wheel(0,1.233,.124,.256)
+            stick(iron,[.191,1.393,.155],[.192,.452,.172],.021)
+            post(iron,.19,.462,.17,.079,.146,.107,6)
+          })
+        }
       })
       break
     }
@@ -744,6 +973,18 @@ export function hamlet(id){
           }
         }
         cask(.428,.125);herbs(-.379,.316)
+        if(expanded)rack(.452,.332,false)
+        if(master){
+          // Glazed propagation house. Narrow bright rafters divide the panes.
+          place(.469,0,-.111,0,1,()=>{
+            bay(0,0,.426,.519,.792,.262,{closed:0x86b8a0,tiles:[0x4a7064,0x93bfb3,0xcad6b3,0x85b4b2,0x76b1a6]})
+            for(let i=-2;i<=2;i++){
+              box(sill,.218,.468,i*.098,.026,.621,.021)
+              stick(sill,[0,1.094,i*.098],[.259,.77,i*.098],.019)
+            }
+            box(oak,.219,.293,0,.027,.042,.521)
+          })
+        }
       })
       break
     case 'hunt':
@@ -756,6 +997,8 @@ export function hamlet(id){
         for(const side of [-1,1])box(beam,-.407+side*.189,.239,.536,.035,.49,.041)
         box(plank,-.407,.44,.533,.477,.031,.045)
         quad(0xbb7545,[-.5,.138,.575],[-.302,.128,.566],[-.284,.455,.542],[-.529,.455,.542])
+        if(expanded)kiln(-.486,-.069,1.148)
+        if(master)loft(.489,-.188,1.294,moss)
       })
       break
     case 'orchard':
@@ -779,6 +1022,16 @@ export function hamlet(id){
       }
       fence(-.028,.514,1.11,.04,4)
       crate(.129,.312)
+      if(expanded){
+        canopy(.024,.632,.291,.611,.397,true)
+        box(beam,.013,.243,.546,.451,.075,.204)
+        for(let i=0;i<11;i++)rock(i%2?0xcd4736:0xdd9939,(i%6-2.5)*.078,.321,.51+.068*Math.floor(i/6),.043,.048,.051,true)
+      }
+      if(master){
+        bay(.183,-.274,.554,.457,1.083,.309,{closed:0xc19165,angle:.381})
+        wheel(.26,.781,.068,.186)
+        cask(.52,-.127);cask(.573,-.348)
+      }
       break
     case 'fish':
       place(-.059,0,-.097,-.436,1,()=>{
@@ -799,6 +1052,18 @@ export function hamlet(id){
         }
         box(beam,.221,.119,.591,.034,.074,.229)
         box(plank,-.018,.096,.588,.105,.065,.25)
+        if(expanded){
+          box(beam,-.069,.538,.587,.024,1.033,.027)
+          tri(flax,[-.047,.281,.598],[.269,.34,.62],[-.048,.979,.598])
+          tri(red,[-.367,.442,.588],[-.091,.298,.592],[-.086,.816,.592])
+          stick(shade,[-.06,.976,.582],[.219,.123,.607],.008)
+          cask(.469,-.111,.062)
+        }
+        if(master){
+          rack(.481,.14,true)
+          kiln(-.364,-.211,1.239)
+          fence(.067,-.416,.943,0,4)
+        }
       })
       break
     case 'camp':
@@ -820,6 +1085,15 @@ export function hamlet(id){
         logs(-.486,-.282,.273)
         post(iron,.28,.131,.57,.086,.141,.096,8)
         for(let i=0;i<5;i++)rock(stone,.28+Math.sin(i*1.25)*.147,.044,.576+Math.cos(i*1.25)*.111,.067,.067,.062,true)
+        if(expanded){
+          canopy(.442,.689,-.107,.426,.528,true)
+          box(beam,.541,.102,.298,.263,.18,.171)
+          box(flax,.541,.204,.298,.201,.028,.113)
+        }
+        if(master){
+          loft(-.411,-.124,1.114,slate)
+          fence(-.617,.149,.583,pi/2,2)
+        }
       })
       break
     case 'bake':
@@ -836,6 +1110,16 @@ export function hamlet(id){
         box(0xd85c22,-.502,.23,.317,.188,.111,.026)
         box(glass,-.502,.219,.339,.132,.067,.019)
         stack(-.477,-.04,.927,.16)
+        if(expanded){
+          box(brick,-.535,.415,-.189,.196,.597,.192)
+          stack(-.535,-.189,1.186,.191)
+          canopy(-.476,.589,.219,.421,.353)
+          for(let k=0;k<3;k++)box(k%2?oak:end,-.496,.051+.054*k,.399,.271,.045,.149)
+        }
+        if(master){
+          bay(.433,-.019,.291,.502,.834,.241,{closed:0xd19c61})
+          for(let i=0;i<3;i++)rock(flax,.443,.117,.356+i*.096,.098,.148,.086)
+        }
       })
       break
     case 'mill':
@@ -845,10 +1129,23 @@ export function hamlet(id){
         waterWheel()
         for(let k=0;k<5;k++)box(k%2?oak:plank,-.034,.04+k*.038,.512,.607,.034,.141)
         cask(-.437,-.17)
+        if(expanded){
+          bay(-.469,.021,.348,.596,.676,.212)
+          logs(-.486,.206,.379)
+          box(beam,-.475,.452,.091,.28,.043,.4)
+        }
+        if(master){
+          wheel(.475,.885,.293,.167)
+          for(let s of [-1,1])stick(shade,[.505+s*.134,.885,.283],[.505+s*.221,.304,.301],.018)
+          box(beam,.444,.883,.285,.275,.056,.048)
+          box(beam,.472,.915,.248,.068,.16,.148)
+          stack(-.167,-.163,1.361)
+        }
       })
       break
     default:throw new Error('Unknown hamlet structure '+id)
   }
+  if(expanded&&['cart','sky','golem'].includes(id))freightUpgrade()
   const mesh=kit.finish()
   mesh.name=id
   group.add(mesh)

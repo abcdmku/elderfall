@@ -1,11 +1,12 @@
 import {B,names,tech,biomes,heroes,spells,weather,foes} from './catalog.js'
-import {W,R,index,tile,inside,dist,generate,routes,clamp,hash} from './world.js'
+import {W,R,index,inside,dist,generate,clamp,hash} from './world.js'
+import {lanes,access,speedAt,threshold,legacyDelivery,homeward,obstructed,upgradeSeconds} from './freight.js'
 import {attackField,preview} from './approach.js'
 
 export const blank=()=>Object.fromEntries(Object.keys(names).map(k=>[k,0]))
 export const contains=(stock,cost)=>Object.entries(cost).every(([k,n])=>stock[k]>=n)
 export const transfer=(stock,cost,factor=1)=>{for(let k in cost)stock[k]=(stock[k]||0)+cost[k]*factor}
-const heroState=(id,legacy={})=>({id,x:-1+id,y:1.3,tx:-1+id,ty:1.3,cd:0,level:1,xp:0,path:[0,0],gear:0,...legacy})
+const heroState=(id,legacy={})=>({id,x:-1.46+id*1.16,y:1.47,tx:-1.46+id*1.16,ty:1.47,cd:0,level:1,xp:0,path:[0,0],gear:0,...legacy})
 export const quests=[
  ['A foothold','Build a Lumber Camp','lumber'],['Foundations','Build a Quarry','quarry'],['Hold the line','Build an Arrow Tower','arrow'],
  ['First blood','Survive a wave',g=>g.waves>=1],['Feed the realm','Build another Farm','farm'],['Iron age','Build an Iron Mine','mine'],['Metalwork','Deliver iron ingots',g=>g.made.ironingots>0],
@@ -37,10 +38,19 @@ export class Game{
   if(!save){
     for(let [id,x,y] of [['nexus',0,0],['house',-3,-1],['well',-2,3],['store',3,-2],['farm',3,3]]){
       let b=this.create(id,x,y);b.plan=false
+      if(id==='farm')b.progress=5
     }
     for(let [x,y] of [[-10,1],[-9,2],[-8,2],[-7,2],[-6,2],[-5,2],[-4,1],[-3,1],[-3,0],[-2,1],[-1,2],[0,1],[0,2],[1,2],[2,2],[2,1],[3,0],[3,-1],[4,0],[5,-1],[5,-2],[6,-3]])this.g.roads[index(x,y)]=1
   }
+  // Move only untouched legacy starting positions off the gatehouse stairs.
+  if(save)for(const h of this.g.heroes){
+    if(h.x===h.id-1&&h.y===1.3&&h.tx===h.x&&h.ty===h.y){
+      const start=heroState(h.id)
+      h.x=h.tx=start.x;h.y=h.ty=start.y
+    }
+  }
   this.rebuild()
+  for(const w of this.g.workers)legacyDelivery(this,w)
  }
  get hub(){return this.g.builds[0]}
  get next(){return this.g.wave+1}
@@ -172,7 +182,8 @@ export class Game{
   if(!Number.isInteger(x)||!Number.isInteger(y)||!inside(x,y)||!this.claim[i])return 'Outside your border. Extend it with a Claim Stone.'
   if(d.need&&!g.tech[d.need])return 'Research '+tech[d.need].name+' first.'
   if(this.at.has(i)||g.rifts.some(p=>p.x===x&&p.y===y)||Math.abs(x)<2&&Math.abs(y)<2)return 'This space is occupied.'
-  if(d.road&&g.roads[i]&&id==='road')return 'Already paved.'
+  if(x===-1&&y===2&&id!=='road')return 'Keep the gatehouse entrance clear.'
+  if(g.roads[i])return id==='road'?'Already paved.':'Road · Build beside the path.'
   if(!d.road&&this.map.ground[i])return 'Choose dry land.'
   if(d.river&&![[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>inside(x+a,y+b)&&this.map.ground[index(x+a,y+b)]))return 'Choose a riverbank.'
   if(d.node&&!this.nearDeposit(d.node,x,y))return 'Needs '+names[d.node]+' within 2½ tiles.'
@@ -194,6 +205,7 @@ export class Game{
   const b=this.create(id,x,y)
   this.at.set(index(x,y),b);this.byId.set(b.num,b)
   g.orders.push({num:b.num,type:'build',cargo:B[id].cost})
+  this.route=null
   this.revision++
   return ''
  }
@@ -215,6 +227,7 @@ export class Game{
  unpave(x,y){
    const i=index(x,y)
    if(!inside(x,y)||!this.g.roads[i])return 'No road here.'
+   if(x===-1&&y===2)return 'The gatehouse needs this road.'
    delete this.g.roads[i]
    this.route=null;this.revision++
    return ''
@@ -374,24 +387,20 @@ export class Game{
     if(b.id==='belt'&&b.ok)costs[index(b.x,b.y)]=.16
     if(b.id==='portal'&&b.ok)gates.push(b)
   }
-  // Claims, upgrades and most structures invalidate the world view but have
-  // no effect on freight. Reuse the weight field across these changes.
-  const signature=gates.map(b=>b.num).join()
+  // Reuse the shared lane field while every worksite and connection stays put.
+  const signature=gates.map(b=>b.num).join()+'|'+this.g.builds.map(b=>b.num+(b.id==='portal'&&b.plan?'p':'')).join()
   if(this.field&&signature===this.gateKey&&costs.every((v,i)=>v===this.costs[i])){
     this.route=this.field
     return
   }
-  this.gateKey=signature;this.costs=costs;this.route=this.field=routes(costs,gates)
+  this.gateKey=signature;this.costs=costs;this.route=this.field=lanes(this,costs,gates)
  }
  pathTo(x,y,fly=false){
   if(!inside(x,y)||!Number.isInteger(x)||!Number.isInteger(y))return []
-  const start=index(0,0),end=index(x,y)
-  if(end===start)return [start]
-  if(fly)return [start,end]
+  if(!x&&!y)return [threshold]
+  if(fly)return [{x:0,y:0},{x,y}]
   if(!this.route)this.makeRoute()
-  let path=[]
-  for(let i=end;i!==-1;i=this.route[i])path.push(i)
-  return path.reverse()
+  return access(this.field,x,y).slice()
  }
  room(){
   const g=this.g,left={}
@@ -446,13 +455,14 @@ export class Game{
     if(demand||Object.keys(b.out).some(k=>b.out[k]&&space[k]))list.push({b,demand})
   }
   list.sort((a,b)=>(a.b.last||0)-(b.b.last||0))
-  let cursor=0
+  let cursor=0,remaining=g.orders.length
   while(g.workers.length<this.crews){
     let mode=sky>0?'sky':golems>0?'golem':this.cart?'cart':'walk'
     let cap=({sky:42,golem:36,cart:24,walk:12}[mode])*(g.tech.trade?2:1)
-    let order=g.orders.shift()
+    let order=remaining-- > 0?g.orders.shift():null
     while(!order&&cursor<list.length){
       const {b,demand}=list[cursor++],d=B[b.id]
+      if(mode!=='sky'&&!this.pathTo(b.x,b.y).length)continue
       const shortfall=demand?this.targetOrCapacity(b)-expected[d.out]:0
       let cargo={}
       if(shortfall>0&&contains(available,d.input)){
@@ -479,10 +489,11 @@ export class Game{
     const b=this.byId.get(order.num)||order
     if(!inside(b.x,b.y)||!Number.isInteger(b.x)||!Number.isInteger(b.y)){this.unload(order.cargo,false);continue}
     const path=this.pathTo(b.x,b.y,mode==='sky')
+    if(!path.length){g.orders.push(order);continue}
     if(path.length===1){this.unload(order.cargo,true);continue}
     if(mode==='sky')sky--
     if(mode==='golem')golems--
-    g.workers.push({...order,x:0,y:0,mode,cap,path,step:1,back:false})
+    g.workers.push({...order,x:path[0].x,y:path[0].y,destination:{x:b.x,y:b.y},mode,cap,path,step:1,back:false,walked:0})
   }
  }
  freight(dt){
@@ -491,26 +502,33 @@ export class Game{
   if(!this.route)this.makeRoute()
   let space
   g.workers=g.workers.filter(w=>{
+   if(w.rest>0){w.rest-=dt;return true}
+   if(w.stranded){
+     const p=homeward(this.field,w)
+     if(!p.length)return true
+     if(!w.back)w.retry=true
+     w.path=p;w.back=true;w.step=1;delete w.stranded
+   }
    let remain=dt
    while(w.step<w.path.length){
-     const a=w.path[w.step-1],z=w.path[w.step],dest=tile(z)
-     let leg=dist(w,dest),speed=7
+     const a=w.path[w.step-1],dest=w.path[w.step]
+     let leg=dist(w,dest)
+     const speed=speedAt(this,w,a,dest)
      if(w.mode!=='sky'){
-       if(dist(tile(a),dest)>1.5){
-         // A gate can go dark while a crew is visiting a distant outpost.
-         const gate=this.at.get(w.back?a:z)
-         if(!gate||gate.id!=='portal'||gate.off||gate.plan||!gate.ok){
-           const end=tile(w.back?a:w.path.at(-1))
-           this.route=null
-           w.path=this.pathTo(end.x,end.y)
-           if(w.back)w.path.reverse()
-           w.step=1
-           continue
-         }
-         leg=0
+       const jump=leg>1.5&&(a.warp||dest.warp)
+       const gate=jump?(a.warp?a:dest):null
+       const portal=gate&&this.at.get(index(gate.x,gate.y))
+       if(obstructed(this.field,dest)||jump&&(!portal||portal.id!=='portal'||portal.off||portal.plan||!portal.ok)){
+         // A newly built wall or a disabled gate interrupted this trip.
+         const path=homeward(this.field,w)
+         if(!path.length){w.stranded=w.destination||{x:w.x,y:w.y};return true}
+         if(!w.back)w.retry=true
+         w.path=path;w.back=true;w.step=1
+         return true
        }
-       speed=2.15*(g.weather===2&&!g.tech.bio5?.6:1)/((this.costs[a]+this.costs[z])*.5)
+       if(jump)leg=0
      }
+     w.walked=(w.walked||0)+Math.min(leg,remain*speed)
      if(leg>remain*speed){
        w.x+=(dest.x-w.x)/leg*remain*speed;w.y+=(dest.y-w.y)/leg*remain*speed
        return true
@@ -519,16 +537,32 @@ export class Game{
      w.x=dest.x;w.y=dest.y;w.step++
    }
    if(w.back){
+     if(w.retry&&w.type!=='return'&&(w.num==null||this.byId.has(w.num))){
+       g.orders.unshift({type:w.type,num:w.num,...w.destination,cargo:w.cargo})
+       return false
+     }
+     if(w.type!=='return'&&g.time>=(this.nextReceipt||0)){
+       const id=Object.keys(w.cargo).find(k=>w.cargo[k]>0&&g.stock[k]<this.storage)
+       if(id){
+         this.fx.push({x:-.58,y:1.44,k:'delivery',id,n:Math.min(w.cargo[id],this.storage-g.stock[id]),ttl:1.5})
+         this.nextReceipt=g.time+3
+       }
+     }
      this.unload(w.cargo,w.type!=='return');w.cargo={}
      return false
    }
    const b=this.byId.get(w.num)
+   if(w.type==='upgrade'&&b){
+     w.labor=(w.labor??upgradeSeconds)-dt
+     if(w.labor>0)return true
+   }
    if(w.type==='build'&&b){this.finish(b);w.cargo={}}
    if(w.type==='repair'&&b){
      b.hp=B[b.id].hp*b.level;b.repairing=false;w.cargo={}
    }
    if(w.type==='upgrade'&&b){
      b.level++;b.hp=B[b.id].hp*b.level;b.upgrading=false;this.rebuild()
+     this.fx.push({x:b.x,y:b.y,id:b.id,num:b.num,level:b.level,k:'upgrade',ttl:2.4})
      w.cargo={}
    }
    if(w.type==='haul'&&b){
@@ -537,7 +571,7 @@ export class Game{
      this.loadOutput(b,space,w.cap,w.cargo)
    }
    if(w.path.length===1){this.unload(w.cargo,true);return false}
-   w.back=true;w.path.reverse();w.step=1
+   w.back=true;w.path.reverse();w.step=1;w.rest=.65
    return true
   })
  }
