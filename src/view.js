@@ -31,7 +31,7 @@ function stroke(c,pts,color,w=1.5,pattern=[],shift=0){
  c.stroke();c.setLineDash([]);c.lineDashOffset=0
 }
 // Flecks follow short ballistic arcs. The dust clears as the new roof settles.
-function upgradeBurst(c,view,f,roof){
+function upgradeBurst(c,view,f,roof,showLabel){
  const age=2.4-f.ttl,s=view.size,h=view.dy
  const [x,y]=view.ground(f.x,f.y),top=view.ground(f.x,f.y,roof)[1]
  const p=Math.min(1,age/1.15)
@@ -53,7 +53,7 @@ function upgradeBurst(c,view,f,roof){
    }
  }
  c.globalAlpha=Math.min(1,f.ttl*2.2,age*6)
- label(c,x,top-9-25*(1-Math.exp(-age*2.2)),B[f.id].name+'  ·  Level '+f.level,'#f9d68e')
+ if(showLabel)label(c,x,top-9-25*(1-Math.exp(-age*2.2)),B[f.id].name+'  ·  Level '+f.level,'#f9d68e')
  c.globalAlpha=1
 }
 function worksite(c,view,b,q){
@@ -265,7 +265,7 @@ export class View{
   for(let f of S.fx){
     if(f.k==='upgrade'){
       const q=vs.picks.find(q=>q.data.b?.num===f.num)
-      if(q)upgradeBurst(c,this,f,q.height)
+      if(q)upgradeBurst(c,this,f,q.height,this.w>800||selected?.b!==q.o)
       continue
     }
     if(f.k==='delivery'){
