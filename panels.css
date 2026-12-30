@@ -138,18 +138,6 @@
 .pd-stats dd {margin-top:3px; font-size:21px; font-weight:600; line-height:1.15}
 .pd-stats dt {color:var(--pd-note); font-size:14px}
 
-.pd-study {display:grid; grid-template-columns:82px 1fr; align-items:center; gap:8px 20px; padding:18px 0}
-.pd .pd-study > .miniature {width:82px; height:82px; grid-row:span 2}
-.pd-study p {margin-bottom:0; max-width:65ch}
-.pd-study.pd-focus {background:var(--pd-tint)}
-.pd-terms > :last-child {margin-left:auto; flex:none; text-align:right}
-.pd-terms .pd-bar {flex:auto}
-.pd-terms .pd-main {min-width:135px}
-.pd-hero {display:flex; align-items:center; gap:20px; padding:10px 0 0; border-bottom:1px solid var(--pd-rule)}
-.pd .pd-hero .portrait {width:132px; height:132px; align-self:flex-end}
-.pd .pd-hero h3 {font-size:26px; color:var(--pd-brass)}
-.pd-hero > div {padding:5px 0 8px}
-.pd-hero .pd-link {color:var(--pd-type)}
 .pd-store {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0 16px}
 .pd-store .pd-button {
   justify-content:start; gap:10px; min-height:68px; padding:8px 6px;
@@ -173,7 +161,7 @@
   #hud.reading :is(#rail,#spells,#build),#hud.reading:before {display:none}
   #dialog:not(.narrow) {
     inset:auto 0 0; width:100%;
-    max-height:min(45dvh,calc(100dvh - var(--height) - 80px));
+    max-height:min(46dvh,calc(100dvh - var(--height) - 80px));
     border:none; border-top:1px solid #96a482; border-radius:0;
     box-shadow:none;
   }
@@ -184,35 +172,18 @@
   .pd .pd-header {margin-bottom:8px; gap:3px 14px}
   .pd h2 {font-size:25px}
   .pd h3 {font-size:19px}
-  .pd-tabs:has(:nth-child(6)) {grid-template-rows:repeat(2,auto); grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-flow:row}
   .pd .pd-tab {min-height:40px; font-size:15px}
   .pd-section {margin-top:18px}
   .pd-columns {grid-template-columns:minmax(0,1fr); gap:6px}
   .pd-store {grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 10px}
-  .pd-study {grid-template-columns:60px 1fr; gap:9px 14px; padding:14px 0}
-  .pd .pd-study > .miniature {grid-row:auto; width:60px; height:60px}
-  .pd .pd-terms {grid-column:1/-1; gap:8px}
-  .pd-terms .pd-main {min-width:120px; padding-inline:10px}
-  .pd .pd-hero .portrait {width:108px; height:108px}
   .pd .pd-stats {grid-template-columns:repeat(2,minmax(0,1fr))}
   .pd .pd-stats dd {font-size:18px}
-  .pd .pd-hero+.pd-stats {grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px}
 }
 @container (max-width:445px) {
   .pd .pd-header {gap:2px 8px; margin-bottom:4px}
   .pd-header > span,.pd-section > span {font-size:14px}
   .pd .pd-cost,.pd .pd-reward {gap:3px 10px}
-  .pd .pd-terms {flex-wrap:wrap}
-  .pd .pd-terms > .pd-main {width:100%}
-  .pd .pd-study > .miniature {width:52px; height:52px}
-  .pd .pd-study {grid-template-columns:52px minmax(0,1fr); gap:8px 12px}
-  .pd-hero {gap:12px}
-  .pd .pd-hero .portrait {width:92px; height:92px}
-  .pd .pd-hero h3 {font-size:23px}
-  .pd-hero p {font-size:15px}
   .pd .pd-row {gap:12px}
-  .pd .pd-recruit {display:grid; grid-template-columns:minmax(0,1fr); gap:8px}
-  .pd-recruit .pd-main {width:100%}
   .pd-store .pd-button {padding-inline:2px; gap:6px; font-size:14px}
   .pd-store .goods {width:34px; height:34px}
   .pd-store b {font-size:17px}
@@ -236,23 +207,111 @@
     max-height:none; border:none; box-shadow:none; border-radius:0;
     display:grid; align-content:center;
   }
-  #dialog.brief #dismiss {position:absolute; inset:calc((var(--tray) - 76px)/2) 5px auto auto; height:38px; margin:0; background:none}
+  #dialog.brief #dismiss {position:absolute; inset:0 4px auto auto; height:44px; margin:0; background:none}
   .brief .pd-head {background:none; padding-top:0}
   .brief .pd .pd-header {margin:0}
   .brief .pd .pd-stats {padding:3px 0}
   .brief .pd .pd-stats dd {margin:0; line-height:1}
 }
 @container (max-width:320px) {
-  .pd .pd-hero+.pd-stats dt {font-size:13px}
   .pd .pd-tab {font-size:14px}
   .pd .pd-store .goods {width:30px; height:30px}
   .pd .pd-reward,.pd .pd-reward .pd-item {gap:3px}
   .pd .pd-cost {font-size:14px}
-  .pd .pd-study > .miniature {width:44px; height:44px}
-  .pd .pd-study {grid-template-columns:44px minmax(0,1fr)}
 }
-@media(max-height:490px) {
-  .pd .pd-head {position:static}
-  #dialog:not(.narrow) {scroll-padding-top:12px}
-  #dialog:not(.narrow) #dismiss {background:var(--pd-pine)}
+
+.pd.pd-research,.pd.pd-heroes {padding-bottom:8px}
+.pd:is(.pd-research,.pd-heroes) .pd-head {background:var(--surface),#192f2b; margin-bottom:0; padding-top:2px}
+.pd:is(.pd-research,.pd-heroes) .pd-header {min-height:40px; margin-bottom:0; gap:4px; flex-wrap:nowrap}
+.pd:is(.pd-research,.pd-heroes) .pd-header span {line-height:1.1; text-align:right; color:var(--mint)}
+.pd:is(.pd-research,.pd-heroes) .pd-tabs {margin:0 calc(-1 * var(--pd-gutter)) -1px}
+.pd.pd-heroes .pd-tab {min-height:44px; font-size:16px; gap:5px}
+.pd.pd-research .pd-tab {min-height:52px; flex-direction:column; gap:3px; font-size:14px; font-weight:600}
+.pd.pd-research .pd-tab .structure {width:30px; height:30px}
+.pd-study {display:grid; grid-template-columns:66px 1fr; align-items:center; gap:6px 12px; padding:12px 0}
+.pd .pd-study > .miniature {width:66px; height:66px}
+.pd-study p {font-size:15px; line-height:1.23; margin:3px 0 0; text-wrap:pretty}
+.pd-study.pd-focus {background:var(--pd-tint)}
+.pd-study > :nth-child(3) {grid-column:1/-1; justify-self:start}
+.pd-study .pd-link {padding-left:78px}
+.pd .pd-rate {margin-top:8px}
+.pd .pd-terms {display:flex; align-items:center; justify-content:space-between; gap:4px; width:100%; flex-wrap:wrap}
+.pd .pd-terms .pd-button {min-height:44px; padding:8px 12px; flex:1; max-width:55%; text-wrap:balance}
+.pd .pd-terms .pd-bar {flex:1; margin:0 12px 0 0}
+.pd .pd-source {color:var(--gold); background:#304237}
+.pd-due {display:flex; align-items:center; gap:3px; flex-wrap:wrap}
+.pd-price {display:flex; align-items:center; justify-content:center; gap:3px; min-width:44px; height:44px; font-weight:600}
+.pd-price .goods {width:29px; height:29px}
+.pd-hero,.pd-craft {display:flex; align-items:center; gap:12px; padding:5px 0}
+.pd-hero > div {flex:1}
+.pd-hero h3 {font-size:21px}
+.pd-hero .pd-bar {height:3px; margin:3px 0}
+.pd-hero .pd-locate {min-height:44px}
+.pd.pd-heroes .portrait {width:88px; height:88px}
+.pd.pd-heroes .pd-row {gap:6px; padding:9px 0}
+.pd.pd-heroes .pd-row .pd-button {min-height:44px}
+.pd.pd-heroes .pd-row small {margin:0; line-height:1.15}
+.pd.pd-heroes .pd-section {margin:12px 0 0}
+.pd.pd-heroes .pd-stats {grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; border-bottom:none; padding:10px 0 4px}
+.pd .pd-craft .arm {mix-blend-mode:lighten}
+@media(max-width:649px){
+ .pd-heroes .pd-section {scroll-margin-top:6px}
+ .pd.pd-heroes .pd-craft+.pd-terms+.pd-stats {padding-top:24px}
 }
+.pd-talents {display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.pd .pd-rank {display:flex; flex-direction:column; align-items:stretch; text-align:center; padding:5px 4px 3px; background:var(--raised); border-radius:5px; font-size:15px; line-height:1.14}
+.pd .pd-rank b {margin-bottom:2px}
+.pd .pd-rank:disabled {opacity:1}
+.pd-rank small {font-size:14px; line-height:1.16}
+.pd-rank span {margin-top:4px; font-weight:700; color:var(--muted); padding:4px; border-radius:3px}
+.pd-rank:not(:disabled) span {color:var(--ink); background:var(--gold)}
+.pd .pd-rank:not(:disabled):hover {background:#385448}
+@container (max-width:340px) {
+  .pd .pd-price {font-size:15px; gap:2px}
+  .pd .pd-price .goods {width:23px; height:23px}
+  .pd .pd-terms .pd-button {font-size:14px; padding-inline:6px}
+  .pd.pd-research .pd-tab {font-size:13px}
+  .pd.pd-heroes .portrait {width:68px; height:68px}
+  .pd .pd-hero {gap:8px}
+  .pd .pd-hero h3 {font-size:19px}
+  .pd .pd-study {grid-template-columns:50px 1fr; gap:4px 8px; padding:9px 0}
+  .pd .pd-study > .miniature {width:50px; height:50px}
+  .pd-study .pd-link {padding-left:58px}
+  .pd .pd-study p {font-size:14px}
+}
+@media (max-height:590px) {
+  .pd .pd-hero {padding:2px 0}
+  .pd.pd-heroes .portrait {width:70px; height:70px}
+  .pd .pd-study {padding:8px 0}
+  .pd.pd-heroes .pd-row {padding:5px 0}
+}
+/* In a short viewport hand the left edge to the active sheet.
+   The open right side stays playable all the way to the bottom. */
+@media(min-width:650px) and (max-height:530px){
+  #hud.reading:has(~ #veil #dialog:not(.brief)) :is(#rail,#spells,#build),
+  #hud.reading:has(~ #veil #dialog:not(.brief)):before {display:none}
+  #dialog:not(.narrow,.brief) {bottom:6px; max-height:calc(100dvh - var(--height) - 12px)}
+}
+.pd-head .study-count {color:var(--pd-brass)}
+.pd.pd-heroes .pd-hero:has(+.pd-terms) .portrait {width:68px; height:68px}
+.pd.pd-heroes .pd-hero:has(+.pd-terms) {padding:2px 0}
+.pd.pd-heroes .pd-hero+.pd-terms~.pd-stats {padding:6px 0}
+.pd.pd-heroes .pd-hero+.pd-terms~.pd-stats dt {line-height:1}
+.pd.pd-heroes .pd-hero+.pd-terms~.pd-stats dd {font-size:17px;margin-top:1px}
+.pd.pd-heroes .pd-hero+.pd-terms+small {font-size:13px}
+#dialog:has(.pd-talents){scroll-snap-type:y proximity}
+.pd-talents,.pd-hero,.pd-heroes .pd-section {scroll-snap-align:start}
+.pd-sources {display:grid; grid-template-columns:1fr 1fr; gap:6px}
+.pd-sources .pd-source {flex-direction:column; padding:5px; gap:1px; font-size:14px}
+.pd-sources .pd-source b {color:var(--coral)}
+#dialog.geared .pd-jump span:first-child,#dialog:not(.geared) .pd-jump span:last-child {display:none}
+@media (max-width:649px) and (max-height:615px) {
+  #dialog:not(.narrow):has(.pd-heroes){max-height:min(48dvh,calc(100dvh - var(--height) - 80px))}
+  .pd.pd-heroes .pd-header {min-height:38px}
+  .pd.pd-heroes .pd-rank {padding-block:3px}
+  .pd.pd-heroes .pd-rank small {line-height:1.08}
+  .pd.pd-heroes .pd-hero {gap:5px}
+  .pd.pd-heroes .pd-hero small {line-height:1.1}
+}
+.pd .pd-jump {font-size:15px;background:none;color:var(--gold);min-height:44px;text-align:center;font-weight:600}
+.pd-hero .pd-locate {padding-inline:10px}

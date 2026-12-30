@@ -26,10 +26,10 @@ Use a current browser with **WebGL 2** and GPU acceleration enabled.
 | Check supplies, mana or citizens | Tap the counter at the top. Select All stock or Details for the full breakdown |
 | Track deliveries | Select a Warehouse → View deliveries |
 | Zoom | Mouse wheel or pinch |
-| Open a construction category, then choose a building within it | 1–6 |
+| Open a construction category, then choose a visible building | Tap or press 1–6. Swipe the strip for more buildings |
 | Place repeatedly | Shift-click, or drag for roads and walls |
 | Center on the Nexus / research / mana grid | H / R / G |
-| Select Fireball / Frost Nova / Regrowth | Q / E / F, then choose a target |
+| Select Fireball / Frost Nova / Regrowth | Q / E / F or tap the spell. Tap a target or drag to aim and release |
 | Pause or resume | Space |
 | Cancel / close / open the game menu when idle | Esc |
 
@@ -62,9 +62,13 @@ npm test
 node tools/stress.js
 npx playwright install chromium
 node tools/browser-test.js
+node tools/arrival-test.js
+node tools/inspect-test.js
 ```
 
 The Node tests cover individual systems and a campaign through victory. The headless stress test measures simulation time with 3,000 enemies and 3,000 projectiles. The Playwright test checks WebGL, placement, production, research, combat and saves in isolated Chromium storage. It loads local files directly or accepts a deployed game URL as its first argument.
+
+Run `node tools/ui-atlas.js review` to capture the game at 320 × 568, 390 × 650, 844 × 390 and 1440 × 900. The script uses an isolated Playwright context and a seeded game. Screenshots, comparison sheets and overflow findings are saved under `tmp/review/`. For a quicker pass, append one or more of `phone`, `small`, `wide` and `desktop`.
 
 ### Architecture and hosting
 

@@ -178,7 +178,7 @@ export class Game{
   this.roles[6]=g.tech.court?Math.floor(this.free/3):0
   this.roles[0]+=this.free-this.roles[6]
  }
- issue(id,x,y){
+ issue(id,x,y,ignoreStock=false){
   const d=B[id],i=index(x,y),g=this.g
   if(!Object.hasOwn(B,id)||id==='nexus')return 'Choose a structure.'
   if(!Number.isInteger(x)||!Number.isInteger(y)||!inside(x,y))return 'Choose a tile on the map.'
@@ -190,6 +190,7 @@ export class Game{
   if(!d.road&&this.map.ground[i])return 'Choose dry land.'
   if(d.river&&![[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>inside(x+a,y+b)&&this.map.ground[index(x+a,y+b)]))return 'Build next to the river.'
   if(d.node&&!this.nearDeposit(d.node,x,y))return 'Build within 2½ tiles of '+names[d.node]+'.'
+  if(ignoreStock)return ''
   for(const k in d.cost){
     const missing=d.cost[k]-(g.stock[k]||0)
     if(missing>0)return 'Need '+missing+' more '+names[k]+'.'

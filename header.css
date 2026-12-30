@@ -1,224 +1,201 @@
-/* The three groups leave the rest of the world clickable. */
-:root{--height:82px;--edge:clamp(12px,1.9vw,32px);--banner:38px}
+/* Keep the action and its targets in fixed lanes as counts change. */
+:root{
+  --height:76px;--edge:clamp(12px,1.65vw,32px);--crest:44px;
+  --wing:clamp(202px,24vw,400px);--speed:41px;--line:calc(var(--height) / 2)
+}
 #hud #top{
-  inset:0 0 auto;
-  height:var(--height);
-  pointer-events:none;
-  background:radial-gradient(ellipse 390px 109px at 0 0,#0d191af5,transparent),
-    radial-gradient(ellipse 340px 103px at 100% 0,#1a1214ed,transparent),
-    linear-gradient(#0a171ad4,#0d191bb5 28px,transparent 69px);
+  inset:0 0 auto;height:var(--height);
+  background:#102320f5 var(--surface);
+  box-shadow:inset 0 -1px #dcc89e66,0 2px 8px #06150e38
 }
-#top button{pointer-events:auto}
-#top,#objective,#waves{color:#fff9e8;font-variant-numeric:tabular-nums}
-#top button,#objective button,#waves>*{
-  text-shadow:0 1px 2px #091311,0 2px 6px #051612;
+#top,#objective,#waves{color:var(--ivory);font-variant-numeric:tabular-nums}
+#top button,#objective button,#waves button{
+  text-shadow:0 1px 2px #071512;border-radius:4px
 }
-#top button:hover,#objective button:hover,#waves button:hover{
-  color:#ffdb90;
-  background:none;
-  filter:brightness(1.13)
-}
+#top button:active,#objective button:active,#waves button:active{background-color:#fff3d61a}
 #crest{
-  position:absolute;left:calc(var(--edge) - 3px);top:0;
-  width:calc(var(--banner) + 6px);
+  position:absolute;left:calc(var(--edge) - 5px);top:0;
+  width:var(--crest);height:calc(var(--line) * 2);
+  display:flex;justify-content:center;align-items:start
 }
-#crest svg{display:block;margin:auto;width:var(--banner);height:auto;filter:drop-shadow(1px 4px 2px #0e170f50)}
+#crest svg{width:85%;height:auto;filter:drop-shadow(0 2px 2px #08171570)}
 #objective{
-  top:8px;left:calc(var(--edge) + var(--banner) + 12px);
-  max-width:calc(26vw - var(--banner) - var(--edge) - 8px)
+  top:0;left:calc(var(--edge) + var(--crest));
+  right:calc(100% - var(--wing) + 4px)
 }
-#objective button{
-  display:block;text-align:left;white-space:nowrap;max-width:100%;
-  text-overflow:ellipsis;overflow:hidden
+#objective :is(.campaign,.step){
+  display:flex;align-items:center;gap:9px;max-width:100%;
+  height:var(--line);text-align:left
 }
 #objective i{font-style:normal}
-#objective .campaign b{display:block;font:18px/23px var(--serif);letter-spacing:.15px}
-#objective .campaign small{display:block;font:400 14px/17px 'Source Sans 3';color:#ecdcbc}
-#objective .step{color:#ffe2a1;font-weight:600;font-size:16px;line-height:28px}
-#objective .step i{margin-left:8px;font-size:19px;line-height:1;vertical-align:-1px}
+#objective .campaign{padding-top:5px;white-space:nowrap}
+#objective .campaign b{font:20px/1 var(--serif)}
+#objective .campaign small{font-size:14px;color:#c3cebf}
+#objective .step{padding-bottom:4px;font:600 18px/1.05 'Source Sans 3';color:var(--gold);text-wrap:balance}
+#objective button.step{display:block}
+#objective .current{color:var(--mint)}
+#objective .step i{font-size:1.05em;margin-left:6px}
 #resources{
-  position:absolute;left:50%;top:6px;transform:translateX(-50%);
-  display:flex;align-items:center;justify-content:center;gap:clamp(6px,1.24vw,24px)
+  position:absolute;top:0;bottom:0;left:var(--wing);right:var(--wing);
+  display:flex;align-items:center;max-width:850px;margin:auto
 }
 #resources button{
-  display:flex;align-items:center;gap:6px;padding:0 3px;
-  height:46px;font:600 20px/1 'Source Sans 3';border-radius:4px
+  position:relative;flex:1;min-width:0;height:calc(100% - 10px);
+  display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;
+  column-gap:5px;place-content:center;text-align:left;line-height:1
 }
+#resources button:last-child{flex:1.13}
 #resources .miniature{
-  display:block;flex:none;width:38px;height:38px;
-  filter:drop-shadow(0 2px 2px #0a1615b3);pointer-events:none
+  display:block;width:clamp(36px,3.2vw,48px);height:auto;aspect-ratio:1;
+  filter:drop-shadow(0 2px 2px #040e0d91)
 }
-#resources .res-mana{position:relative;margin-left:9px}
+#resources button>:first-child{grid-area:1/1/-1/2;align-self:center}
+#resources small{grid-area:2/2;color:#bfcec1;font-size:14px;line-height:1.2}
+#resources output{grid-area:1/2;font:600 clamp(19px,1.5vw,23px)/1.1 'Source Sans 3';white-space:nowrap}
+#resources output.long{font-size:16px}
 #resources .vial{position:relative}
 #resources .vial svg{
   display:none;position:absolute;left:-9%;bottom:-6%;width:62%;height:62%;
-  color:#ffac75;filter:drop-shadow(0 1px 1px #101714) drop-shadow(0 0 1px #101714)
+  color:var(--coral);filter:drop-shadow(0 1px 1px #101714) drop-shadow(0 0 1px #101714)
 }
 #resources .shortage .vial svg{display:block}
-#resources .res-food.shortage output{color:#ffac84}
-#resources .res-mana::before{
-  content:"";position:absolute;left:calc(-.62vw - 5px);height:21px;width:1px;background:#d7cfaf66
-}
-#rail:empty{display:none}
+#resources .res-food.shortage output{color:var(--coral)}
 #clock{
-  display:flex;align-items:center;position:absolute;top:49px;right:calc(var(--edge) - 6px);
-  color:#eae1cd
+  display:flex;position:absolute;top:var(--line);right:calc(var(--edge) - 6px);
+  color:#e0e5d8
 }
 #clock button{
-  display:grid;place-items:center;position:relative;
-  height:34px;min-width:36px;font-weight:600
+  position:relative;display:grid;place-items:center;
+  height:var(--line);width:var(--speed);font-weight:600;font-size:16px
 }
-#clock button.on{color:#ffda8a}
-#clock button.on::after{
-  content:"";position:absolute;inset:auto 10px 2px;height:2px;
-  background:currentColor;box-shadow:0 1px 3px #10130f96
+#clock button.on{background:none;color:#ffda9a;text-shadow:none;isolation:isolate}
+#clock button.on::before{
+  content:"";position:absolute;inset:4px 3px;z-index:-1;
+  background:#51462e;border-radius:4px;box-shadow:inset 0 0 0 1px #eec0747a
 }
-#clock svg{width:17px;height:17px;filter:drop-shadow(0 1px 2px #081311)}
+#clock button.on:focus-visible{outline-offset:0}
+#clock svg{width:18px;height:18px}
 #clock button:last-child svg{width:20px;height:20px}
-#waves{
-  display:flex;align-items:center;gap:17px;right:var(--edge);top:6px
-}
+#waves{display:flex;align-items:center;gap:9px;right:var(--edge);top:0}
 #waves .threat{
-  position:relative;display:flex;align-items:center;
-  height:43px;gap:15px
+  position:relative;display:flex;align-items:center;gap:var(--wave-gap,12px);
+  height:var(--line);white-space:nowrap
 }
-.threat svg{width:27px;height:26px;color:#ee9977;filter:drop-shadow(0 2px 2px #1b0e0cb0)}
-.threat b{font:18px/24px var(--serif);white-space:nowrap}
-.threat span{font:600 25px/1 'Source Sans 3';letter-spacing:.5px;white-space:nowrap}
-.threat span:empty{display:none}
+.threat svg{width:24px;height:24px;color:var(--coral)}
+.threat b{font:19px/1 var(--serif)}
+.threat span{position:relative;font:600 23px/1 'Source Sans 3'}
 .threat span::before{
-  content:"";display:inline-block;height:15px;width:1px;
-  margin-right:15px;vertical-align:1px;background:#fbebbf70
+  content:"";position:absolute;left:calc(var(--wave-gap,12px) / -2);inset-block:20%;width:1px;background:#eedebd51
 }
-.threat:has(svg)::after{
+.threat span:empty{display:none}
+.threat strong{font-weight:600;color:var(--gold)}
+.threat:not(.active):has(svg)::before,.threat:not(.active):has(svg)::after{
   content:"";position:absolute;bottom:0;right:0;left:0;height:2px;
-  background:linear-gradient(90deg,#bc6042,#ed9671) left/var(--remaining,100%) 100% no-repeat,#ecd3a345;
-  box-shadow:0 2px 4px #060d0c5c;transition:background-size 1s linear
+  background:#cadfc523
 }
-.threat.urgent span{color:#ffad8d}
+.threat:not(.active):has(svg)::after{
+  background:var(--wave-ink,var(--mint));
+  transform-origin:left;transform:scaleX(var(--remaining,1));transition:transform 1s linear
+}
+.threat.urgent{--wave-ink:var(--coral)}
+.threat:is(.urgent,.active) span{color:var(--coral)}
+.threat.paused :is(svg,b){display:none}
 #waves .weather{
-  display:flex;align-items:center;gap:6px;color:#f3e5c8;
-  white-space:nowrap;font-size:15px
+  order:-1;display:flex;align-items:center;gap:5px;color:#d6e3d9;
+  white-space:nowrap;font-size:14px
 }
 .weather b{font-weight:600}
-.weather svg{width:19px;height:19px;filter:drop-shadow(0 2px 2px #0a1615)}
-@media(min-width:761px){
-  #waves .weather{position:absolute;right:191px;top:49px}
-}
-@media(max-width:1260px){
-  #resources{gap:7px}
-  #resources button{font-size:18px;gap:4px}
-  #resources .miniature{height:34px;width:34px}
-  #resources .res-mana::before{left:-7px}
-  #waves{gap:10px}
-  #waves .threat{gap:11px}
-  #waves .threat span{font-size:22px}
-  .threat span::before{margin-right:11px}
-}
-@media(max-width:1080px){
-  #waves .threat.urgent svg{display:none}
-}
-@media(max-width:1040px){
-  :root{--edge:12px;--banner:32px}
-  #objective{left:53px}
-  #objective .campaign b{font-size:16px}
-  #objective .step{font-size:15px}
-  #resources{gap:3px}
-  #resources button{font-size:17px;gap:2px}
-  #resources .miniature{width:30px;height:30px}
-  #resources .res-mana{margin-left:3px}
-  #resources .res-mana::before{display:none}
-  #waves .threat{gap:9px}
-  #waves .threat b{font-size:16px}
-  #waves .threat span{font-size:21px}
-  .threat span::before{margin-right:9px}
-  #clock button{min-width:33px}
-  #waves .weather{right:175px}
-  #resources output.long{font-size:14px}
-}
-@media(max-width:900px){
-  #objective{max-width:calc(27vw - 52px)}
-  #objective .campaign b{font-size:15px}
-  #objective .step{font-size:14px}
-  #resources button{font-size:16px;padding:0 1px}
-  #resources .miniature{height:27px;width:27px}
-  #resources output.long{font-size:13px}
-  #waves .threat{gap:7px}
-  #waves .threat span{font-size:17px}
-  #waves .threat b{font-size:14px}
-  .threat span::before{margin-right:6px}
-  .threat svg{width:21px;height:21px}
-}
-@media(max-width:760px) and (min-height:531px),(max-width:649px){
-  :root{--height:102px;--edge:8px;--banner:28px}
-  #hud #top{background:#112120;border-bottom:1px solid #938663;height:var(--height)}
-  #objective{left:43px;top:4px;max-width:calc(50vw - 44px)}
-  #objective .campaign{display:flex;align-items:center;gap:8px;line-height:27px}
-  #objective .campaign small{font-size:13px}
-  #objective .campaign small i{display:none}
-  #objective .step{line-height:28px}
-  #resources{top:55px;gap:12px}
-  #resources button{height:43px;font-size:17px}
-  #resources .miniature{width:31px;height:31px}
-  #clock{top:9px;right:50%;transform:translateX(50%)}
-  #clock button{height:38px;min-width:35px}
-  #waves{top:7px;gap:5px}
-  #waves .weather{order:-1}
-  #waves .weather b{display:none}
-}
-@media(max-width:580px){
-  :root{--height:108px}
-  #clock{top:32px;right:4px;transform:none}
-  #clock button{min-width:32px;height:32px}
-  #clock button.on::after{bottom:3px}
-  #clock button:last-child svg{width:18px;height:18px}
-  #waves{top:0}
-  #waves .threat{height:32px}
-  #objective{max-width:calc(100vw - 213px);top:5px}
-  #objective .campaign{height:28px}
-  #objective .campaign b i{display:none}
-  #objective .step{line-height:31px}
-  #resources{top:64px;width:100%;gap:0;justify-content:space-evenly}
-  #resources button{height:42px;font-size:clamp(13px,3.9vw,17px);padding:0;gap:1px}
-  #resources .miniature{width:clamp(23px,6.9vw,31px);height:clamp(23px,6.9vw,31px)}
-  #resources .res-mana{margin-left:0}
-}
-@media(max-width:370px){
-  :root{--banner:23px;--edge:5px}
-  #objective{left:34px;max-width:calc(100vw - 185px)}
-  #objective .campaign b{font-size:14px}
-  #objective .step{font-size:13px}
-  #objective .step i{margin-left:4px}
-  #clock button{min-width:29px}
-  #waves .threat svg{width:17px}
-  #waves .threat:has(+.weather) svg{display:none}
-  #waves .threat.urgent{gap:5px}
-  #waves .threat.urgent span{font-size:15px}
-  #resources output.long{font-size:11px}
-}
+.weather svg{width:19px;height:19px}
+@media(prefers-reduced-motion:reduce){.threat:not(.active):has(svg)::after{transition:none}}
+#rail:empty{display:none}
 
-@media(pointer:coarse) and (min-width:761px), (max-height:530px){
-  #hud #top{background:#112120;border-bottom:1px solid #938663}
-  #hud:before{background:#112120}
-}
-@media(min-width:650px) and (max-height:530px){
-  :root{--height:66px;--edge:7px;--banner:24px}
-  #objective{left:36px;top:4px;max-width:calc(26vw - 34px)}
-  #objective .campaign{display:flex;gap:7px;align-items:center}
-  #objective .campaign i{display:none}
-  #objective .campaign small{font-size:12px}
-  #objective .step{font-size:13px;line-height:30px}
-  #objective .step i{margin-left:3px}
-  #resources{width:46vw;justify-content:space-around;top:10px;gap:1px}
-  #resources button{font-size:14px;gap:1px;padding:0}
-  #resources .miniature{height:clamp(20px,3.25vw,29px);width:clamp(20px,3.25vw,29px)}
-  #resources output.long{font-size:11px}
-  #waves{top:0}
-  #waves .threat{height:31px;gap:5px}
-  #clock{top:31px;right:4px}
-  #clock button{min-width:29px;height:32px}
-  #waves .weather{position:static;order:-1}
+@media(max-width:1399px),(max-height:530px){
   #waves .weather b{display:none}
-  #waves .threat:has(+.weather) svg{display:none}
-  #waves .threat.urgent span{font-size:15px}
+}
+@media(max-width:1299px){
+  #objective .campaign small span{display:none}
+  #resources button{column-gap:3px}
+  #resources .miniature{width:34px}
+  #objective .step{font-size:16px}
+}
+@media(min-width:1100px) and (max-width:1199px){
+  #resources .miniature{width:31px}
+  #resources output{font-size:17px}
+}
+@media(max-width:1099px),(max-height:530px){
+  :root{--height:72px;--edge:9px;--crest:37px;--wing:clamp(185px,24vw,245px);--speed:36px}
+  #resources button{display:flex;align-items:center;justify-content:center}
+  #resources small{display:none}
+  #resources output{font-size:16px}
+  #resources output.long{font-size:13px}
+  #objective .campaign b{font-size:17px}
+  #objective .step{font-size:15px;gap:4px}
+  #objective .step.long{font-size:14px}
+  #objective .step i{display:none}
+  #objective .campaign small i{display:none}
+  #waves .threat{--wave-gap:10px}
+  .threat :is(b,strong){font-size:16px}
+  .threat span{font-size:19px}
+  .threat svg{width:20px}
+  .threat:has(+.weather) svg,.threat.long svg{display:none}
+}
+@media(max-width:999px),(max-height:530px){
+  #resources button{flex-direction:column;height:100%}
+  #resources .miniature{width:32px}
+}
+@media(min-width:761px) and (max-width:810px){
+  #objective .step{font-size:14px}
+}
+@media(pointer:coarse),(max-width:760px),(max-height:530px){
+  #hud #top{background:var(--ink)}
+}
+@media(min-width:568px) and (max-height:530px){
+  :root{--height:66px;--edge:7px;--crest:31px;--wing:clamp(164px,24vw,256px);--speed:clamp(32px,4.5vw,38px)}
+  #objective .campaign b{font-size:16px}
+  #objective .step{font-size:14px}
+  #resources .miniature{width:30px}
+  #resources output{font-size:15px}
+  #clock button{font-size:15px}
+}
+/* Portrait keeps both commands in reach and all six counters in one strip. */
+@media(max-width:760px) and (min-height:531px),(max-width:567px){
+  :root{--height:108px;--line:34px;--edge:9px;--crest:36px;--speed:clamp(32px,9.4vw,42px)}
+  #objective{right:calc(5 * var(--speed) + var(--edge) - 2px)}
+  #objective .step{font-size:clamp(14px,3.84vw,17px)}
+  #objective .campaign small i{display:inline}
+  #resources{
+    inset:auto 0 0;height:40px;padding:0 3px;
+    background:#1a302b;box-shadow:inset 0 1px #dbecce1a,inset 0 -1px #dcc89e66
+  }
+  #resources button{flex-direction:row;gap:2px}
+  #resources .miniature{width:clamp(24px,7.2vw,33px)}
+  #resources output{font-size:clamp(14px,4.1vw,17px)}
+  #resources output.long{font-size:12px}
+  #resources button:has(output.long){flex:1.32}
+  #clock button{font-size:15px}
+}
+@media(max-width:430px){
+  #resources output.compact{font-size:clamp(13px,3.5vw,15px)}
+  #resources button:has(output.compact) .miniature{width:clamp(20px,6.2vw,27px)}
+}
+@media(min-width:386px) and (max-width:760px) and (min-height:531px){
+  #objective .step:not(.long) i{display:inline;margin-left:4px}
+}
+@media(max-width:370px),(min-width:568px) and (max-width:760px) and (max-height:530px){
+  :root{--crest:32px;--edge:6px}
+  #crest svg{width:80%}
+  #objective .campaign{gap:6px}
+  #objective .campaign b{font-size:15px}
+  #objective .campaign small i{display:none}
+  #objective .step,#objective .step.long{font-size:13px}
+  #objective .step{letter-spacing:-.12px}
+  #waves{gap:5px}
+  #waves .threat{--wave-gap:8px}
+  .threat :is(b,strong){font-size:14px}
+  .threat span{font-size:16px}
+  .threat.long span{font-size:14px}
+  #resources button{gap:0}
+  #resources output{font-size:14px}
+  #resources .miniature{width:24px}
+  #clock button{font-size:14px}
 }

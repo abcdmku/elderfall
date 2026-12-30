@@ -3,7 +3,8 @@ import {clamp,inside,index} from './world.js'
 import {B,tabs,spells,heroes,names,tech} from './catalog.js'
 import {View} from './view.js'
 import {buildCell} from './land.js'
-import {miniature,structureIcon} from './miniatures.js'
+import {miniature,structureIcon,portrait} from './miniatures.js'
+import {menu} from './menu.js'
 import {drawHeader} from './header.js'
 import {drawMap} from './minimap.js'
 import {spellArt} from './art/spells.js'
@@ -17,9 +18,19 @@ const $=id=>document.getElementById(id)
 const button=(cmd,content,tip='',cls='')=>`<button data-cmd="${cmd}" class="${cls}"${tip?' data-tip="'+tip+'" aria-label="'+tip.split(' · ')[0]+'"':''}>${content}</button>`
 function html(id,str){
  const el=$(id)
- if(el.lastHTML!==str){let scroll=el.scrollTop;el.innerHTML=str;el.lastHTML=str;el.scrollTop=scroll}
+ if(el.lastHTML===str)return
+ const scroll=el.scrollTop,left=el.scrollLeft
+ const info=id==='inspect'&&el.querySelector('.ix-info')?.scrollTop
+ const nav=id==='content'&&el.querySelector('.pd-tabs')?.scrollLeft
+ const active=el.contains(document.activeElement)&&document.activeElement.dataset.cmd
+ el.innerHTML=str
+ el.lastHTML=str
+ el.scrollTop=scroll
+ el.scrollLeft=left
+ if(info)el.querySelector('.ix-info')?.scrollTo(0,info)
+ if(nav)el.querySelector('.pd-tabs')?.scrollTo(nav,0)
+ if(active)el.querySelector('[data-cmd="'+CSS.escape(active)+'"]')?.focus({preventScroll:true})
 }
-const timer=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
 const cost=o=>Object.entries(o||{}).map(([k,n])=>n+' '+names[k]).join(' · ')
 
 const modal=id=>['settings','new','end'].includes(id)
@@ -48,9 +59,22 @@ const ui={tool:'',hover:null,selected:null,grid:false,cursor:null}
 let lastFrame=performance.now(),lastHud=0,lastSave=0,carry=0,lastPanel=0
 let pointer=null,touches=new Map(),pinch=0
 const ctx={
- build(id){ui.selected=null;select(id);hud()},get sim(){return sim},get selected(){return ui.selected},legacy,open,close,save,notify,
+ build(id){
+   const plot=id==='claim'&&ui.selected?.n&&view.valley.marks.proposedClaim
+   ui.selected=null
+   select(id)
+   if(plot){const [x,y]=view.ground(plot.x,plot.y);ui.cursor={x,y}}
+   hud()
+ },get sim(){return sim},get selected(){return ui.selected},legacy,open,close,save,notify,
  center(x,y,selected=null){ui.selected=selected;ui.hover=null;view.focus(x,y)},
- orderHero(id){ui.selected=null;ui.tool='hero'+id;hud()}
+ orderHero(id,destination){
+   ui.cursor=null
+   if(destination){
+     const [x,y]=view.ground(destination.x,destination.y)
+     ui.cursor={x,y}
+   }
+   ui.selected=null;ui.tool='hero'+id;hud()
+ }
 }
 function save(slot='auto'){
  for(let {id,level,xp,path,gear} of sim.g.heroes){
@@ -64,22 +88,6 @@ function notify(text){
  if(page==='settings')$('slotStatus').textContent=text
  else ui.notice={text,selected:ui.selected,until:performance.now()+2600}
 }
-function menu(){
- if(page==='new')return `<div class="menu"><h2>Found a new kingdom</h2><p>A new continent will replace your autosave. Manual saves and hero experience, skills and equipment carry over.</p>${button('start','Generate continent','','primary')}${button('settings','Go back')}</div>`
- if(page==='end'){
-   let g=sim.g
-   return `<div class="menu"><h2>${g.won?'The continent blooms':'The Nexus has fallen'}</h2><p>${g.won?'The World Seed took root. All eight regions are free of corruption.':'Your heroes remember their training. Load an earlier save or take them to a new world.'}</p><p>${g.waves} waves survived · ${g.kills} foes slain · ${sim.count} portals sealed · ${timer(g.time)}</p>${button('settings','Saved kingdoms')}${button('new','New campaign','','primary')}${button('close','View final map')}</div>`
- }
- return `<div class="menu"><h2>Game menu</h2><p>World ${sim.g.seed} · ${timer(sim.g.time)} elapsed · ${storageOK?'Autosaves every 12 seconds':'Browser storage unavailable'}</p>
- ${button('close','Back to game','','primary')}
- <div class="line">${button('mute',glyph[muted?'speaker-slash':'speaker-high']+(muted?' Sound off':' Sound on'))}${button('grid',glyph.lightning+(ui.grid?' Hide grid':' Mana grid'))}</div>
- <hr><h3>Saved kingdoms <small id="slotStatus" role="status"></small></h3>
- ${[1,2,3].map(i=>{
-  const s=read('slot'+i)
-  return `<div class="line"><span>Slot ${i}<small>${s?'Wave '+s.wave+' · '+timer(s.time):'Empty'}</small></span>${button('save:'+i,s?'Overwrite':'Save')}${s?button('load:'+i,'Load'):''}</div>`
- }).join('')}
- <hr>${button('new','New campaign')}</div>`
-}
 function changeSim(newSim){
  sim=newSim;view.sim=sim;view.focus(0,0);view.z=1;view.refresh()
  ui.grid=false;tab=-1;speed=lastSpeed=1;ui.selected=null;ui.hover=null;ui.tool='';ui.cursor=null;carry=0
@@ -88,9 +96,14 @@ function changeSim(newSim){
  save();close()
 
 }
+$('dialog').addEventListener('scroll',()=>{
+ const el=$('dialog'),gear=el.querySelector('.pd-heroes .pd-section')
+ el.classList.toggle('geared',!!gear&&el.scrollTop>0&&gear.getBoundingClientRect().top<el.getBoundingClientRect().bottom-55)
+})
 function updatePanel(){
  lastPanel=performance.now()
  html('content',panel(page,ctx,resource))
+ $('dialog').style.scrollPaddingTop=($('content').querySelector('.pd-head')?.offsetHeight||0)+'px'
  if(page==='rifts')drawMap(view,$('mini'),(x,y)=>{ctx.center(x,y);close()})
 }
 function open(next,item=''){
@@ -101,13 +114,17 @@ function open(next,item=''){
  $('hud').classList.toggle('reading',!blocking)
  const dialog=$('dialog')
  dialog.classList.toggle('narrow',blocking)
- dialog.classList.toggle('brief',!!item)
+ dialog.classList.toggle('brief',!blocking&&!!item)
  if(blocking)dialog.setAttribute('aria-modal','true')
  else dialog.removeAttribute('aria-modal')
  dialog.setAttribute('role',blocking?'dialog':'region')
- if(blocking)html('content',menu())
- else updatePanel()
+ if(blocking){
+   html('content',menu(page,sim,{muted,grid:ui.grid,storageOK,read,resource}))
+   dialog.setAttribute('aria-labelledby','menuTitle')
+ }
+ else {dialog.removeAttribute('aria-labelledby');updatePanel()}
  if(!same){
+   dialog.classList.remove('geared')
    dialog.scrollTop=0
    if(blocking)$('dismiss').focus({preventScroll:true})
  }
@@ -122,11 +139,31 @@ function close(){
  else{ui.selected=null;ui.tool='';tab=-1}
  $('tooltip').hidden=true;hud()
 }
+// Preview a usable lot without committing a purchase or snapping the
+// camera. Off-screen deposits are never selected behind the player's back.
+function suggestLot(d){
+ if(!d.node&&!d.claim)return
+ const top=$('top').offsetHeight+view.size*1.4,bottom=innerHeight-$('build').offsetHeight-38
+ let best=Infinity,point=null
+ for(let i=-7;i<=7;i++)for(let j=-7;j<=7;j++){
+   const a=Math.round(view.x)+i,b=Math.round(view.y)+j
+   const [x,y]=view.ground(a,b)
+   if(x<view.size*.85||x>innerWidth-view.size*.85||y<top||y>bottom)continue
+   if(sim.issue(d.id,a,b,true))continue
+   // Prefer open space below the forest line, above the southern canopy.
+   const distance=Math.hypot(x-innerWidth*.5,y-(top+bottom)*.5)+
+     (y>innerHeight*.65?view.size*2:0)+
+     (Math.abs(a)<1.7&&b<0&&b>=-5?view.size*1.2:0)+
+     (sim.g.builds.some(p=>Math.abs(p.x-a)<1.3&&p.y>=b&&p.y-b<2.2)?view.size*2:0)
+   if(distance<best){best=distance;point={x,y}}
+ }
+ return point
+}
 function select(id){
  const d=B[id]
  if(!d)return
  if(d.need&&!sim.g.tech[d.need]){panelAction('p:open:tech:'+d.need,ctx);return}
- tab=d.tab;ui.tool=ui.tool===id?'':id;ui.selected=null;play('select')
+ tab=d.tab;ui.tool=ui.tool===id?'':id;ui.selected=null;ui.cursor=ui.tool?suggestLot(d):null;play('select')
 }
 function list(){return Object.values(B).filter(d=>d.tab===tab&&(!d.need||sim.g.tech[d.need]))}
 function chooseSpell(id){
@@ -135,7 +172,7 @@ function chooseSpell(id){
    notify(sim.g.spell[id]>0?name+' ready in '+Math.ceil(sim.g.spell[id])+'s':name+' needs '+mana+' mana')
    return
  }
- tab=-1;ui.tool=ui.tool==='spell'+id?'':'spell'+id;ui.selected=null
+ tab=-1;ui.cursor=null;ui.tool=ui.tool==='spell'+id?'':'spell'+id;ui.selected=null
 }
 function act(cmd,item=''){
  ui.hover=ui.notice=null
@@ -159,7 +196,22 @@ function act(cmd,item=''){
    case 'close':close();return
    case 'cancel':tab=-1;ui.tool='';ui.selected=null;break
    case 'mute':muted=!muted;mute(muted);if(!muted)unlock();write('muted',muted);open(page);break
-   case 'grid':ui.grid=!ui.grid;close();break
+   case 'grid':{
+     ui.grid=!ui.grid
+     const offline=ui.grid&&sim.live.find(b=>!b.ok)
+     if(offline)ctx.center(offline.x,offline.y)
+     close();break
+   }
+   case 'section':{
+     const track=$('choices')
+     track.scrollTo({left:track.children[i].offsetLeft,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+     break
+   }
+   case 'browse':{
+     const track=$('choices')
+     track.scrollBy({left:i*track.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+     break
+   }
    case 'save':if(save('slot'+i)){open(page);$('slotStatus').textContent='Saved to slot '+i}break
    case 'load':{const other=load('slot'+i);if(other)changeSim(other);else notify('Save could not be loaded.');break}
    case 'start':save();changeSim(new Game(null,undefined,legacy));break
@@ -196,26 +248,82 @@ const shortDescription={
 function selection(d){
  const detail=d.claim?'Place inside the border · +'+Math.floor(d.claim)+' tiles':
    d.damage?[d.damage+' damage',d.range&&d.range+' range',d.delay&&d.delay+'s reload'].filter(Boolean).join(' · '):
-   d.line?'Drag to build':d.out?[d.node?'Near '+names[d.node]:d.river?'Riverbank':'','+'+d.qty+' '+(names[d.out]||'goods')+' / '+d.sec+'s'].filter(Boolean).join(' · '):shortDescription[d.id]||d.desc
- const issue=ui.issue?.id===d.id&&performance.now()<ui.issue.until?ui.issue.text:''
- return `<div><b>${d.name}</b><small${issue?' class="error"':''}>${issue||detail}</small><div class="prices">${price(d.cost)}</div></div>`
+   d.line?'Drag to build':d.out?[d.node?'Tap near '+names[d.node]:d.river?'Riverbank':'','+'+d.qty+' '+(names[d.out]||'goods')+' / '+d.sec+'s'].filter(Boolean).join(' · '):shortDescription[d.id]||d.desc
+ const lacks=Object.keys(d.cost).find(k=>d.cost[k]>sim.g.stock[k])
+ const issue = ui.issue?.id===d.id&&performance.now()<ui.issue.until?ui.issue.text:
+   lacks?'Need '+(d.cost[lacks]-sim.g.stock[lacks])+' more '+names[lacks]:''
+ return `<div><b>${d.name}</b><small${issue?' class="error"':''}>${issue||detail}${lacks&&!ui.issue?'<button data-cmd="p:material:'+lacks+'" class="source">Find ›</button>':''}</small><div class="prices">${price(d.cost)}</div></div>`
 }
+const shortNames={
+ hunt:'Hunting Lodge',cannon:'Cannon',spire:'Lightning',beam:'Arcane Beam',necro:'Necromancy',phoenix:'Phoenix',tree:'World Tree',sentinel:'Sentinel',
+ wire:'Conduit',battery:'Battery',reactor:'Reactor',artifact:'Foundry',core:'Celestial Altar',belt:'Conveyor',portal:'Rift Gate'
+}
+// Large late-game collections are grouped by purpose. All options stay in
+// a single swipeable track, so keyboard focus and direct picks also work.
+const sections={
+ 2:{Fortify:['wall','arrow','gate','cannon','mage'],Towers:['spire','frost','beam','necro'],Traps:['spikes','fire','ice','poison','gravity','void'],Mythic:['storm','phoenix','sentinel','tree']},
+ 4:{Goods:['smelt','mill','press','forge','bake'],Magic:['dust','enchant','potions','spell','cells'],Relics:['plate','rsteel','artifact','core','seed']}
+}
+function buildPage(){
+ const track=$('choices'),counter=$('pageNumber')
+ if(!track.clientWidth)return
+ const x=track.scrollLeft,max=track.scrollWidth-track.clientWidth
+ if(counter){
+   const pages=track.children
+   const n=Math.min(pages.length,Math.round(x/track.clientWidth)+1)
+   counter.textContent=n+' / '+pages.length
+   $('tabs').querySelector('[data-cmd="browse:-1"]').disabled=n===1
+   $('tabs').querySelector('[data-cmd="browse:1"]').disabled=n===pages.length
+ }else if(track.classList.contains('grouped')){
+   const bar=$('tabs').querySelector('.sections')
+   if(!bar)return
+   let active=0
+   for(const [i,group] of Array.from(track.children).entries()){
+     if(group.offsetLeft<=x+track.clientWidth*.28||x>=max-1)active=i
+   }
+   for(const [i,b] of Array.from(bar.children).entries())b.setAttribute('aria-pressed',String(active===i))
+ }
+}
+$('choices').addEventListener('scroll',buildPage)
 function drawToolbar(build){
  const open=tab>=0,choices=$('choices')
- const changed=choices.dataset.tab!==String(tab)
- choices.dataset.tab=tab
  choices.hidden=!open
- html('tabs',tabs.map((n,i)=>button('tab:'+i,(open?'':structureIcon(categories[i]))+'<span>'+n+'</span>','',tab===i?'on':B[build]?.tab===i?'next':'')).join(''))
- if(!open)return
- html('choices',list().map(d=>button('pick:'+d.id,structureIcon(d.id)+'<span>'+d.name+'</span>','',
-   'option'+(ui.tool===d.id?' on':d.id===build?' next':'')+(contains(sim.g.stock,d.cost)?'':' short'))).join(''))
- if(changed)choices.scrollLeft=0
- if(ui.tool&&changed)choices.querySelector('.on')?.scrollIntoView({block:'nearest',inline:'nearest'})
+ if(!open){
+   $('tabs').classList.remove('grouped')
+   choices.dataset.tab=''
+   html('tabs',tabs.map((n,i)=>button('tab:'+i,structureIcon(categories[i])+'<span>'+n+'</span>','',B[build]?.tab===i?'next':'')).join(''))
+   return
+ }
+ const available=list()
+ const perPage=Math.max(3,Math.min(6,Math.floor($('build').clientWidth/94)))
+ const bands=sections[tab]&&available.length>perPage?Object.entries(sections[tab]).map(([name,ids])=>[name,ids.map(id=>B[id]).filter(d=>available.includes(d))]).filter(([,items])=>items.length):[]
+ const grouped=bands.length>1,groups=grouped?bands.map(([,items])=>items):[]
+ if(!grouped)for(let i=0;i<available.length;i+=perPage)groups.push(available.slice(i,i+perPage))
+ const key=[tab,perPage,available.length].join('/')
+ const changed=choices.dataset.tab!==key
+ choices.dataset.tab=key
+ choices.classList.toggle('grouped',grouped)
+ $('tabs').classList.toggle('grouped',grouped)
+ const arrows=groups.length>1?button('browse:-1','‹','Previous buildings')+'<output id="pageNumber"></output>'+button('browse:1','›','Next buildings'):''
+ const unlock=tab===4&&!sim.g.tech.work&&available.length<perPage?button('p:open:tech:work',structureIcon('academy')+'<span class="option-label">Water Power</span><span class="bid">Research ›</span>','Research Water Power · Unlock the Lumber Mill, Ink Press and Forge','option study'):''
+ const nav=grouped?'<div class="sections">'+bands.map(([name],i)=>button('section:'+i,name)).join('')+'</div>':
+   '<b>'+tabs[tab]+'</b><div class="pager">'+arrows+'</div>'
+ html('tabs',button('cancel','<span aria-hidden="true">‹</span> Build','All categories','back')+nav)
+ html('choices',groups.map((group,i)=>'<div class="choice-page">'+group.map(d=>button('pick:'+d.id,
+   structureIcon(d.id)+'<span class="option-label">'+(shortNames[d.id]||d.name)+'</span><span class="bid">'+price(d.cost)+'</span>',d.name+' · '+cost(d.cost),
+   'option'+(ui.tool===d.id?' on':!ui.tool&&d.id===build?' next':'')+(contains(sim.g.stock,d.cost)?'':' short'))).join('')+(!i?unlock:'')+'</div>').join(''))
+ if(changed){
+   const active=choices.querySelector('.on,.next')
+   choices.scrollLeft=active?(grouped?active:active.parentElement).offsetLeft:0
+ }
+ buildPage()
 }
 $('choices').addEventListener('wheel',e=>{
  if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){
    e.preventDefault()
-   $('choices').scrollLeft+=e.deltaY
+   const track=$('choices')
+   const step=track.classList.contains('grouped')?Math.max(115,Math.abs(e.deltaY)):track.clientWidth
+   track.scrollBy({left:Math.sign(e.deltaY)*step,behavior:'smooth'})
  }
 },{passive:false})
 // Only an explicitly expanded inspector can displace the selected object.
@@ -247,7 +355,7 @@ function hud(){
  if(ui.selected?.b&&!sim.byId.has(ui.selected.b.num))ui.selected=null
  if(ui.notice&&(ui.notice.selected!==ui.selected||performance.now()>=ui.notice.until))ui.notice=null
  $('inspect').hidden=!ui.selected||!!page
- if(ui.issue?.id!==ui.tool)ui.issue=null
+ if(ui.issue&&(ui.issue.id!==ui.tool||performance.now()>ui.issue.until)){ui.issue=null;ui.cursor=null}
  if(!page){
    if(ui.selected)html('inspect',inspect(ctx,ui.notice?.text))
    frameSelection()
@@ -255,10 +363,14 @@ function hud(){
  const step=drawHeader(sim,ui,speed,button,html,glyph)
  const points=g.heroes.reduce((n,h)=>n+talentPoints(h),0)
  const heroLabel=points?'Heroes · '+points+' talent point'+(points===1?'':'s')+' available':'Heroes'
- html('rail',button('research','Research','Research · R',g.study?'studying':'')+
-   button('heroes','Heroes',heroLabel,points?'trainable':''))
+ html('rail',button('research',structureIcon('academy')+'Research','Research · R',g.study?'studying':'')+
+   button('heroes',portrait('u2')+'Heroes',heroLabel,points?'trainable':'' ))
  const rail=$('rail')
- if(points)rail.querySelector('.trainable').setAttribute('aria-label',heroLabel)
+ if(points){
+   const target=rail.querySelector('.trainable')
+   target.setAttribute('aria-label',heroLabel)
+   target.dataset.points=points
+ }
  if(g.study){
    const t=tech[g.study.id],research=rail.querySelector('.studying')
    research.style.setProperty('--progress',Math.min(100,100*(1-g.study.left/t.time))+'%')
@@ -268,9 +380,12 @@ function hud(){
  drawToolbar(ui.tool?null:step.build)
  let msg='',tool=ui.tool,d=B[tool]
  if(d)msg=selection(d)
- else if(tool.startsWith('spell'))msg=spells[+tool.at(-1)][0]+' · Aim'
- else if(tool.startsWith('hero'))msg='Move '+heroes[+tool.at(-1)].name
- else if(ui.grid)msg='Mana grid · '+sim.demand+'/'+Math.floor(sim.supply)+button('grid','×','Hide grid')
+ else if(tool.startsWith('spell')){
+   const action=['Blast enemies','Freeze enemies','Heal buildings'][+tool.at(-1)]
+   msg='<span><b>'+action+'</b><small>Tap or drag to aim</small></span>'
+ }
+ else if(tool.startsWith('hero'))msg='<span><b>Move '+heroes[+tool.at(-1)].name+'</b><small>Tap a destination</small></span>'
+ else if(ui.grid)msg='<span><b>Mana grid</b><small>'+sim.demand+' / '+Math.floor(sim.supply)+' used'+(sim.outage?' · '+sim.outage+' offline':'')+'</small></span>'+button('grid','×','Hide grid')
  if(ui.notice&&!d)msg=ui.notice.text
  $('hint').classList.toggle('placing',!!d)
  $('hint').hidden=!msg||!!page||!!ui.selected||tab!==-1&&!d
@@ -338,7 +453,7 @@ world.onpointerdown=e=>{
  world.setPointerCapture(e.pointerId)
  touches.set(e.pointerId,{x,y})
  if(touches.size>1){pinch=spread();pointer=null;return}
- pointer={x,y,at:performance.now(),sx:view.x,sy:view.y,drag:false,line:B[ui.tool]?.line&&e.button!==1}
+ pointer={x,y,aim:ui.tool.startsWith('spell')||ui.tool.startsWith('hero'),at:performance.now(),sx:view.x,sy:view.y,drag:false,line:B[ui.tool]?.line&&e.button!==1}
 }
 world.onpointermove=e=>{
  let x=e.clientX,y=e.clientY
@@ -348,7 +463,7 @@ world.onpointermove=e=>{
  if(pointer){
   const a=pointer,dx=x-a.x,dy=y-a.y
   if(Math.hypot(dx,dy)>5)a.drag=true
-  if(!a.drag)return
+  if(!a.drag||a.aim)return
   if(a.line){
     let n=Math.ceil(Math.hypot(dx,dy)/(view.dy*.44))
     for(let j=0;j<=n;j++)place(a.x+dx*j/n,a.y+dy*j/n,true)
@@ -361,11 +476,11 @@ world.onpointermove=e=>{
 }
 world.onpointerup=e=>{
  touches.delete(e.pointerId)
- if(pointer&&!pointer.drag)place(e.clientX,e.clientY,false,e.shiftKey,performance.now()-pointer.at>430)
+ if(pointer&&(!pointer.drag||pointer.aim)&&document.elementFromPoint(e.clientX,e.clientY)===world)place(e.clientX,e.clientY,false,e.shiftKey,performance.now()-pointer.at>430)
  pointer=null
 }
 world.onpointercancel=e=>{touches.delete(e.pointerId);pointer=null}
-world.onpointerleave=()=>{ui.cursor=null;ui.hover=null}
+world.onpointerleave=()=>{if(!ui.issue)ui.cursor=null;ui.hover=null}
 world.onwheel=e=>{e.preventDefault();ui.hover=null;view.zoom(view.z*Math.exp(-e.deltaY*.0014),e.clientX,e.clientY)}
 document.oncontextmenu=e=>e.preventDefault()
 // A touch can synthesize a click after the map opens an inspector under the finger.
@@ -406,7 +521,11 @@ document.onkeydown=e=>{
  if('qef'.includes(k))act('spell:'+'qef'.indexOf(k))
  if(/^[1-6]$/.test(k)){
    if(tab<0)act('tab:'+(Number(k)-1))
-   else select(list()[Number(k)-1]?.id)
+   else {
+     const visible=[...$('choices').querySelectorAll('.option')].filter(el=>el.offsetLeft>=$('choices').scrollLeft-2)
+     const cmd=visible[Number(k)-1]?.dataset.cmd
+     if(cmd)act(cmd)
+   }
  }
  hud()
 }

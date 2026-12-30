@@ -157,30 +157,43 @@ function shade(cache,sim) {
   cache.seen=sim.g.seen.length
 }
 
+export function waveSource(sim){
+  const {g}=sim
+  if(g.won||g.lost)return
+  return g.active?g.rifts[g.monsters[0]?.b??g.spawn[0]?.b]:sim.wavePortal
+}
+
 export function drawMap(view,mini,travel) {
   const {sim}=view, g=sim.g
+  // Numbered markers share their colours and numbers with the region list.
+  // Keep the map in its original coordinates and supersample the lettering.
+  const density=2, pixel=width/(mini.clientWidth||width)
+  const source=waveSource(sim)
+  let radius=Math.min(30,Math.max(14,12.25*pixel))
+  // Some seeds bring a second marker close to the founding valley. Leave
+  // a narrow strip of terrain between them even on the smallest drawer.
+  for(const p of g.rifts)for(const q of g.rifts){
+    if(p.b<q.b)radius=Math.min(radius,.45*Math.hypot((p.x-q.x)*sx,(p.y-q.y)*sy))
+  }
   mini.onclick=e=>{
     const box=mini.getBoundingClientRect()
-    travel((e.clientX-box.left)/box.width*2*R-R,(e.clientY-box.top)/box.height*2*R-R)
+    const x=(e.clientX-box.left)/box.width*width,y=(e.clientY-box.top)/box.height*height
+    const target=g.rifts.find(p=>Math.hypot(X(p.x)-x,Y(p.y)-y)<=radius*1.1)
+    if(target)travel(target.x,target.y)
+    else travel(x/sx-R,y/sy-R)
   }
-  if(mini.width!==width || mini.height!==height){
-    mini.width=width
-    mini.height=height
+  if(mini.width!==width*density || mini.height!==height*density){
+    mini.width=width*density
+    mini.height=height*density
   }
   if(!charts.has(sim))charts.set(sim,paint(sim))
   const cache=charts.get(sim)
   if(cache.revision!==sim.revision)settlement(cache,sim)
   if(cache.seen!==g.seen.length)shade(cache,sim)
   const c=mini.getContext('2d')
+  c.setTransform(density,0,0,density,0,0)
   c.drawImage(cache.terrain,0,0)
   c.drawImage(cache.shade,-sx*.5,-sy*.5,W*sx,W*sy)
-  for(let p of g.rifts){
-    if(p.sealed)continue
-    const x=X(p.x),y=Y(p.y)
-    spot(c,x,y,8,'#351f2f')
-    spot(c,x,y,6,'#f6ba93')
-    spot(c,x,y,4.5,'#a82240')
-  }
   const w=view.w/view.size*sx,h=view.h/view.dy*sy
   const x=X(view.x)-w/2,y=Y(view.y)-h/2
   c.strokeStyle='#102618b0'
@@ -190,6 +203,18 @@ export function drawMap(view,mini,travel) {
   c.lineWidth=2
   c.strokeRect(x,y,w,h)
   keep(c)
+  c.font='700 '+(radius*1.39)+'px "Source Sans 3",sans-serif'
+  c.textAlign='center'
+  c.textBaseline='middle'
+  for(const p of g.rifts){
+    const mx=X(p.x),my=Y(p.y)
+    const next=p===source
+    spot(c,mx,my,radius*1.08,'#10201fd4')
+    spot(c,mx,my,radius,next?'#fff3cf':p.sealed?'#a9dcbd':'#ffba98')
+    spot(c,mx,my,radius*.86,next?'#f0c47e':p.sealed?'#1c5142':'#702236')
+    c.fillStyle=next?'#251a13':'#fff3d6'
+    c.fillText(String(p.b+1),mx,my+.04*radius)
+  }
   for(const hero of g.heroes)if(Math.abs(hero.x)>2.4||Math.abs(hero.y)>2.9){
     spot(c,X(hero.x),Y(hero.y),6,'#213949')
     spot(c,X(hero.x),Y(hero.y),4,'#a6edfa')

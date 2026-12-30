@@ -28,13 +28,18 @@ function checkBuildings(){
     hud()
     const check = (condition,issue) => { if(!condition)issues.push(d.name+' '+issue) }
     const dockTop=innerHeight-parseFloat(getComputedStyle(document.querySelector('#hud'),'::before').height)
-    check(pane.getBoundingClientRect().top>=dockTop-1,'over the battlefield')
+    check(Math.abs(pane.getBoundingClientRect().top-dockTop)<=1,'wrong tray height')
     for(const control of ['.ix-main','.ix-details','.ix-close']){
       const el=pane.querySelector(control), box=el?.getBoundingClientRect()
-      check(box&&box.width>0&&box.top>=dockTop-1&&box.bottom<=innerHeight+1&&
+      check(box&&box.width>=44&&box.height>=44&&box.top>=dockTop-1&&box.bottom<=innerHeight+1&&
         el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)),'missing quick control '+control)
     }
     pane.querySelector('.ix-details').click()
+    if(innerWidth===844&&innerHeight===390){
+      const hud=document.querySelector('#hud')
+      check(['#rail','#spells','#build','#hint'].every(sel=>!hud.querySelector(sel).getClientRects().length),'dock covers expanded details')
+      check(['::before','::after'].every(part=>getComputedStyle(hud,part).display==='none'),'tray surface visible')
+    }
     check(pane.innerText.includes(d.name),'missing name')
     const labels = Array.from(pane.querySelectorAll('[aria-label],[title]'),el=>el.ariaLabel+' '+el.title)
     check(!/<\/?\w+|(?:title|aria-label|class|style)=["']/.test([pane.innerText,...labels].join(' ')),'markup in copy')
@@ -46,13 +51,12 @@ function checkBuildings(){
     }
     for(const el of pane.querySelectorAll('button')){
       if(!el.getClientRects().length)continue
-      // A long recipe may scroll vertically, but each control must be reachable.
-      el.scrollIntoView({block:'nearest',inline:'nearest'})
+      // Recipes may scroll vertically. Every control must fit without scrolling.
       const r=el.getBoundingClientRect(), p=pane.getBoundingClientRect()
-      check(el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1 &&
+      check(r.width>=44&&r.height>=44&&el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1 &&
         r.left>=Math.max(0,p.left)-1 && r.right<=Math.min(innerWidth,p.right)+1 &&
         r.top>=Math.max(0,p.top)-1 && r.bottom<=Math.min(innerHeight,p.bottom)+1 &&
-        el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),
+        [.1,.5,.9].every(x=>el.contains(document.elementFromPoint(r.x+r.width*x,r.y+r.height/2))),
         'clipped '+el.dataset.cmd)
     }
     if(b!==sim.hub)sim.g.builds.pop()
@@ -76,7 +80,7 @@ try {
   await page.waitForSelector('#world[data-ready]')
   await page.locator('#clock [data-cmd="pause"]').tap()
   await page.evaluate(()=>document.fonts.ready)
-  for(const [width,height] of [[1440,900],[320,568],[390,660],[736,380]]){
+  for(const [width,height] of [[1440,900],[320,568],[390,660],[736,380],[844,390],[1160,790]]){
     await page.setViewportSize({width,height})
     const {count,issues}=await page.evaluate(checkBuildings)
     assert.deepEqual(issues,[],width+'px inspector')
@@ -118,8 +122,57 @@ try {
   await tap('close')
   assert.ok(await page.locator('#inspect').isHidden())
   assert.deepEqual(await page.evaluate(()=>[capture.view.x,capture.view.y]),[0,0])
-  assert.deepEqual(errors,[])
   console.log('Smelter touch controls passed')
+
+  await page.setViewportSize({width:320,height:568})
+  const primary=()=>page.locator('#inspect .ix-main').getAttribute('data-cmd')
+  for(const id of ['wire','well']){
+    await page.evaluate(id=>{
+      const {sim,ui,hud,B}=capture
+      const b=sim.g.builds.find(b=>b.id==='smelt')
+      Object.assign(b,{upgrading:false,ok:false,relay:id==='wire'?null:sim.hub.num,level:2,hp:B.smelt.hp})
+      ui.selected={kind:'building',b}
+      hud()
+    },id)
+    assert.equal(await primary(),'i:'+id)
+    await tap('details')
+    const clipped=await page.locator('#inspect button').evaluateAll(buttons=>buttons.filter(el=>{
+      const r=el.getBoundingClientRect()
+      return r.width<44||r.height<44||r.bottom>innerHeight+1||el.scrollWidth>el.clientWidth+1||
+        !el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+    }).map(b=>b.dataset.cmd))
+    assert.deepEqual(clipped,[],'Damaged workshop must expose stock, repair and power controls')
+    await tap(id)
+    assert.equal(await page.evaluate(()=>capture.ui.tool),id)
+    await page.keyboard.press('Escape')
+  }
+  console.log('Disconnected and overloaded workshop actions passed')
+
+  const farm=busy=>page.evaluate(busy=>{
+    const {sim,ui,hud}=capture
+    const b=sim.g.builds.find(b=>b.id==='farm')
+    b.upgrading=busy
+    ui.selected={kind:'building',b}
+    hud()
+  },busy)
+  await farm(false)
+  await tap('details')
+  await tap('salvage')
+  const commands=()=>page.locator('#inspect button').evaluateAll(els=>els.map(e=>e.dataset.cmd).sort())
+  assert.deepEqual(await commands(),['i:close','i:confirm','i:keep'])
+  assert.ok(await page.locator('.ix-recovered').isVisible())
+  await farm(false)
+  await tap('details')
+  assert.ok(!(await commands()).includes('i:confirm'),'Reselecting the same site must clear confirmation')
+  await tap('salvage')
+  await page.evaluate(()=>{capture.ui.selected.b.upgrading=true;capture.hud()})
+  assert.ok(await page.locator('#inspect .ix-delivery').isVisible())
+  assert.ok(!(await commands()).some(cmd=>['i:confirm','i:keep','i:salvage'].includes(cmd)))
+  await farm(true)
+  await tap('details')
+  assert.ok(!(await commands()).includes('i:confirm'))
+  assert.deepEqual(errors,[])
+  console.log('Salvage confirmation and upgrade handoff passed')
 } finally {
   await browser.close()
 }

@@ -10,23 +10,52 @@
 <link rel="preload" href="assets/arrival.webp" as="image" fetchpriority="high">
 <link rel="preload" href="assets/cinzel-600.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-  #loading{position:fixed;inset:0;z-index:30;background:#b6cacc;color:#182f2d;text-align:center;overflow:hidden;touch-action:none}
-  #loading>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-  #loading h1{position:absolute;top:14%;left:50%;transform:translate(-50%,-50%);margin:0;font:600 min(12.6vw,10.5dvh,104px)/1 Cinzel,Georgia,serif;letter-spacing:.05em;text-transform:uppercase;text-shadow:0 1px 2px #ffefd7}
-  #loading footer{position:absolute;bottom:max(5%,env(safe-area-inset-bottom));left:50%;width:min(62%,290px);transform:translateX(-50%);font:600 16px/1.4 'Source Sans 3',sans-serif;color:#fff5de;text-shadow:0 1px 3px #091915,0 1px 8px #091915}
-  #loading .track{margin-top:10px;height:3px;overflow:hidden;background:#0b1c1bb8;box-shadow:0 0 0 1px #edd59255}
-  #loading .track i{display:block;height:100%;width:100%;background:#ffdc95;transform:scaleX(.12);transform-origin:left;transition:transform .15s ease}
-  #loading .track i:after{content:'';display:block;height:100%;background:#fff6d9;animation:shine 1.5s ease-in-out infinite}
-  @keyframes shine{0%,100%{opacity:.08}50%{opacity:.8}}
-  @media(prefers-reduced-motion:reduce){#loading .track i:after{animation:none}}
-  @media(min-aspect-ratio:2/1){#loading h1{top:11%}#loading>img{object-position:center 33%}}
-  #failure{position:absolute;bottom:7%;left:50%;transform:translateX(-50%);width:min(90%,400px);padding:16px;background:#112120;color:#ffefd2}
-  #retry{display:block;margin:10px auto 0;background:#ffdc95;color:#182f2d;font-weight:600;padding:9px 24px}
+  #loading{position:fixed;inset:0;z-index:30;overflow:hidden;background:#102320;color:#fff3d6;text-align:center;font:400 16px/1.35 'Source Sans 3',sans-serif}
   #loading~#hud{visibility:hidden}
+  #loading>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  #loading h1{position:absolute;top:max(13.3%,env(safe-area-inset-top) + .55em);width:100%;transform:translateY(-50%);margin:0;font:600 min(15.4vw,13.2dvh,136px)/1 Cinzel,Georgia,serif;letter-spacing:.035em}
+  #loading h1::first-letter{font-size:1.045em}
+  #loading.painted h1{color:#102320;text-shadow:0 1px #fff3d6,0 0 6px #fff3d6aa}
+  #loading footer,#failure{position:absolute;inset:auto 0 max(5.2%,env(safe-area-inset-bottom) + 14px);margin:auto}
+  #loading footer{width:min(68%,clamp(256px,30vw,370px));font:600 clamp(17px,1.45vw,22px)/1.25 'Source Sans 3',sans-serif;letter-spacing:.018em;text-shadow:0 1px 2px #05100e,0 1px 6px #05100e,0 1px 10px #05100e}
+  #loading .track{margin-top:.58em;height:5px;overflow:hidden;background:#071411dc;box-shadow:0 0 0 1px #fff3d68c,0 1px 6px #071411ee;border-radius:1px}
+  #loading .track i{display:block;height:100%;background:#f0c47e;box-shadow:inset 0 1px #ffe5ae;transform:scaleX(.21);transform-origin:left}
+  @media(prefers-reduced-motion:no-preference){
+    #loading .track i{transition:transform .12s ease-out}
+    #loading .track i:not([style]){animation:waiting 1.65s ease-in-out infinite alternate}
+  }
+  @keyframes waiting{to{transform:translateX(79%) scaleX(.21)}}
+  #failure{bottom:max(4%,env(safe-area-inset-bottom) + 12px);width:min(92%,456px);padding:17px 21px;background:#102320f7;box-shadow:0 4px 18px #06151255;border:1px solid #f0c47e61;border-radius:5px}
+  #failure:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:18px;text-align:left}
+  #failure h2{font:normal 23px/1.2 Georgia,serif;color:#fff3d6}
+  #failure span{display:block;color:#e4e5d7;margin-top:5px;text-wrap:balance}
+  #retry{box-sizing:border-box;min-width:114px;min-height:46px;padding:10px 22px;background:#f0c47e;color:#102320;border:0;border-radius:3px;font:700 17px/1.25 'Source Sans 3',sans-serif;cursor:pointer;touch-action:manipulation}
+  #retry:hover{background:#ffdaa1;color:#102320}
+  #retry:active{background:#dcaf6f}
+  #retry:focus-visible{outline:2px solid #fff3d6;outline-offset:3px}
+  @media(max-width:520px){
+    #failure:not([hidden]){gap:12px;padding:14px}
+    #failure h2{font-size:clamp(18px,5.1vw,21px)}
+    #failure span{font-size:15px;line-height:1.22;margin-top:4px}
+    #retry{min-width:84px;padding:8px 16px}
+  }
+  @media(max-width:349px){
+    #failure:not([hidden]){gap:8px;padding:12px}
+    #retry{min-width:76px;padding:8px 13px}
+  }
+  @media(min-aspect-ratio:1.8){
+    /* Keep the flags below the wordmark and the loading text off the road. */
+    #loading>img{object-position:center calc(18dvh - 16.5vw)}
+    #loading h1{top:max(11%,env(safe-area-inset-top) + .55em)}
+    #loading footer{left:max(4.6%,env(safe-area-inset-left) + 14px);right:auto;text-align:left;width:clamp(192px,25%,320px)}
+    #failure{padding:12px 18px;bottom:max(2.8%,env(safe-area-inset-bottom) + 8px)}
+  }
 </style>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="header.css">
 <link rel="stylesheet" href="panels.css">
+<link rel="stylesheet" href="campaign-panel.css">
+<link rel="stylesheet" href="supplies-panel.css">
 <link rel="stylesheet" href="inspect.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="modulepreload" href="./vendor/three.core.min.js">
@@ -36,10 +65,13 @@
 </head>
 <body>
 <div id="loading">
- <img src="assets/arrival.webp" alt="" fetchpriority="high">
+ <img src="assets/arrival.webp" alt="" fetchpriority="high" onload="this.parentElement.classList.add('painted')">
  <h1>Elderfall</h1>
  <footer role="status"><span id="stage">Loading the realm</span><div class="track"><i></i></div></footer>
- <div id="failure" role="alert" hidden><span></span><button id="retry" type="button">Try again</button></div>
+ <div id="failure" hidden>
+  <div role="alert"><h2>Loading interrupted</h2><span id="cause"></span></div>
+  <button id="retry" type="button" aria-describedby="cause">Retry</button>
+ </div>
 </div>
 <canvas id="landscape" aria-hidden="true"></canvas>
 <canvas id="world" aria-label="Elderfall world map"></canvas>
@@ -66,14 +98,21 @@
 <script type="module">
  const screen=document.getElementById('loading')
  const failure=document.getElementById('failure')
- document.getElementById('retry').onclick=()=>location.reload()
- function fail(reason){
-   screen.querySelector('footer').hidden=true
+ const retry=document.getElementById('retry')
+ retry.onclick=()=>location.reload()
+ function message(heading,reason){
+   screen.querySelector('footer').hidden=!!heading
+   failure.hidden=!heading
+   if(!heading)return
+   failure.querySelector('h2').textContent=heading
    failure.querySelector('span').textContent=reason
-   failure.hidden=false
  }
+ // A stalled request can resume naturally even while Retry is available.
+ const slow=setTimeout(()=>message('Still downloading','You can wait here or retry the connection.'),15000)
  try{
    const {start}=await import('./src/main.js')
+   clearTimeout(slow)
+   message()
    await start((label,value)=>{
      document.getElementById('stage').textContent=label
      screen.querySelector('i').style.transform='scaleX('+value+')'
@@ -81,8 +120,12 @@
    })
    screen.remove()
  }catch(error){
+   clearTimeout(slow)
    console.error(error)
-   fail(/WebGL/i.test(error.message)?'Elderfall needs WebGL 2. Check hardware acceleration in your browser.':'The realm could not load. Check your connection and try again.')
+   if(/WebGL/i.test(error.message))message('WebGL 2 unavailable','Enable hardware acceleration or use another browser.')
+   else if(/fetch|network|import|module/i.test(error.message))message('Loading interrupted','Check your connection.')
+   else message('Elderfall could not start','Retry to reload the game.')
+   retry.focus({preventScroll:true})
  }
 </script>
 </body></html>

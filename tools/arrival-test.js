@@ -70,8 +70,12 @@ try {
   const entry = /\/src\/main\.js(?:\?.*)?$/
   const gate = Promise.withResolvers()
   await page.route(entry, async route => { await gate.promise; await route.fallback() }, {times:1})
+  await page.emulateMedia({reducedMotion:'reduce'})
   await Promise.all([page.waitForRequest(entry),page.goto(url,{waitUntil:'commit'})])
   for (const [w,h] of [[1440,900],[320,568],[736,380],[390,844]]) await screen(w,h)
+  const animations = await page.locator('#loading').evaluate(el=>el.getAnimations({subtree:true}).length)
+  assert.equal(animations,0,'Loader should respect reduced motion')
+  await page.emulateMedia({reducedMotion:'no-preference'})
   // A phone can resize between module evaluation and world construction.
   await page.locator('#stage').evaluate(el => {
     const observer = new MutationObserver(() => {
@@ -93,6 +97,9 @@ try {
   await page.route(entry,route=>route.abort('failed'),{times:1})
   await page.reload({waitUntil:'commit'})
   await page.locator('#failure').waitFor()
+  assert.match(await page.locator('#failure [role=alert]').innerText(),/connection/i)
+  assert.ok(await page.locator('#retry').evaluate(el=>el===document.activeElement && el.clientHeight>=44),
+    'Retry should receive focus and provide a touch-sized target')
   await page.locator('#retry').tap()
   const resumed = await firstContact()
   assert.equal(resumed.seed,slot.seed)

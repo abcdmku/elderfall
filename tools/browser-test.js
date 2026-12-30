@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { View } from '../src/view.js'
 import { Game } from '../src/game.js'
+import { tech } from '../src/catalog.js'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const fixture = 'http://local.test/elderfall/'
@@ -65,12 +66,79 @@ async function checkBattleHud() {
   await close()
   await click('mana')
   await click('p:site:'+smelter.num)
-  await visible('#inspect:has-text("No power")')
+  await visible('#inspect:has-text("No grid connection")')
+  await visible('#inspect .ix-main[data-cmd="i:wire"]')
   await click('i:details')
   await visible('#inspect:has-text("No grid connection")')
   await click('i:toggle')
   await hidden('.res-mana .vial svg')
   console.log('Quiet battle HUD, talents, chronicle and power troubleshooting passed')
+}
+
+// Load a progressed settlement and operate the narrowest build strip with
+// real taps. Scroll targets must be visible, not just present in markup.
+async function checkNarrowActions(){
+  const model=new Game(null,565782)
+  Object.assign(model.g.stock,{ironingots:48,wood:100})
+  Object.assign(model.g.heroes[0],{level:4,path:[1,1],xp:40})
+  for(const id of Object.keys(tech))model.g.tech[id]=true
+  const touch=await browser.newContext({hasTouch:true,viewport:{width:320,height:568},reducedMotion:'reduce'})
+  const p=await touch.newPage()
+  p.on('pageerror',e=>errors.push(e.message))
+  if(url===fixture)await p.route(fixture+'**',route=>{
+    const file=decodeURIComponent(new URL(route.request().url()).pathname.slice('/elderfall/'.length))
+    const path=resolve(root,file||'index.html')
+    if(!path.startsWith(resolve(root)+sep))return route.fulfill({status:403})
+    return route.fulfill({path})
+  })
+  await p.addInitScript(save=>localStorage.setItem('elderfall:v1:auto',save),model.save())
+  const cmd=id=>p.locator('[data-cmd="'+id+'"]:visible')
+  const tap=async id=>{
+    await cmd(id).waitFor()
+    const hit=await cmd(id).evaluate(el=>{
+      const r=el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+    })
+    assert.ok(hit,'Blocked tap target '+id)
+    await cmd(id).tap()
+  }
+  try {
+    await p.goto(url)
+    await p.waitForSelector('#world[data-ready]')
+    await tap('pause')
+    await tap('tab:2')
+    await tap('section:3')
+    await tap('pick:storm')
+    await tap('cancel')
+    await tap('tab:4')
+    await tap('section:2')
+    await tap('pick:plate')
+    await tap('cancel')
+    await tap('heroes')
+    await tap('p:skill:0:1')
+    await tap('p:equipment')
+    await tap('p:gear:0')
+    await p.locator('.pd-heroes:has-text("Starwood Staff")').waitFor()
+    await tap('close')
+    await p.locator('.res-wood').tap()
+    await tap('p:build:lumber')
+    await p.locator('#choices .option.on[data-cmd="pick:lumber"]').waitFor()
+    await tap('cancel')
+    await p.setViewportSize({width:844,height:390})
+    await tap('tab:4')
+    const completePrices=await p.locator('#choices').evaluate(el=>{
+      const dock=el.getBoundingClientRect()
+      const prices=[...el.firstElementChild.querySelectorAll('.bid')]
+      return prices.length===5&&prices.every(price=>{
+        const rect=price.getBoundingClientRect()
+        return rect.left>=dock.left-1&&rect.right<=dock.right+1&&rect.bottom<=dock.bottom+1
+      })
+    })
+    assert.ok(completePrices,'A landscape industry price was cut off')
+    await tap('pick:bake')
+    await tap('cancel')
+    console.log('320px touch navigation, late-game construction, training, equipment and landscape costs passed')
+  }finally{await touch.close()}
 }
 
 // Compare both composited canvases while time is paused. The arrow range
@@ -348,6 +416,7 @@ async function run() {
     await hidden('#dialog')
   }
   await checkBattleHud()
+  await checkNarrowActions()
   await graphics()
   assert.deepEqual(errors, [])
   console.log('Browser smoke passed for', url)
