@@ -1,0 +1,209 @@
+// node tools/browser-test.js [https://owner.github.io/elderfall/]
+// Isolated browser storage. No server or writes to a deployed game.
+import assert from 'node:assert/strict'
+import { resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright'
+import { View } from '../src/view.js'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const fixture = 'http://local.test/elderfall/'
+const url = process.argv[2] || fixture
+const viewport = { width: 1440, height: 900 }
+const browser = await chromium.launch()
+const page = await browser.newPage({ viewport })
+page.setDefaultTimeout(20000)
+const errors = []
+page.on('pageerror', e => errors.push(e.stack || e.message))
+page.on('console', m => {
+  if (m.type() === 'error' || /WebGL.*(?:INVALID_|CONTEXT_LOST|context lost|out of memory|shader error)/i.test(m.text())) {
+    errors.push(m.text())
+  }
+})
+page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()) })
+page.on('requestfailed', r => errors.push(r.url() + ' ' + r.failure().errorText))
+
+const click = (id, parent = page) => parent.locator('[data-cmd="' + id + '"]:visible').click()
+const visible = selector => page.locator(selector).waitFor({ state: 'visible' })
+const hidden = selector => page.locator(selector).waitFor({ state: 'hidden' })
+const close = async () => { await page.locator('#dismiss').click(); await hidden('#dialog') }
+const slot = id => page.evaluate(i => JSON.parse(localStorage.getItem('elderfall:v1:slot' + i)), id)
+
+// Use the same world-to-screen transform as the renderer, then click real map pixels.
+const camera = Object.assign(Object.create(View.prototype), {
+  x: 0, y: 0, z: 1, w: viewport.width, h: viewport.height
+})
+camera.refresh()
+const tile = (x, y) => page.mouse.click(...camera.screen(x, y))
+
+async function graphics() {
+  const status = await page.locator('#landscape').evaluate(canvas => {
+    const gl = canvas.getContext('webgl2')
+    if (!gl || gl.isContextLost()) return null
+    const ext = gl.getExtension('WEBGL_debug_renderer_info')
+    return {
+      renderer: gl.getParameter(ext?.UNMASKED_RENDERER_WEBGL || gl.RENDERER),
+      error: gl.getError(),
+      pixels: gl.drawingBufferWidth * gl.drawingBufferHeight
+    }
+  })
+  assert.ok(status?.pixels, 'WebGL 2 context lost or empty')
+  assert.equal(status.error, 0, 'WebGL rendering error')
+  return status.renderer
+}
+
+async function ready() {
+  await page.waitForFunction(() => !document.querySelector('#load') ||
+    document.querySelector('#load p')?.textContent.includes('Could not load'), null, { timeout: 45000 })
+  assert.equal(await page.locator('#load').count(), 0, 'Game startup failed')
+  await visible('#world')
+  await visible('#landscape')
+  await visible('#clock')
+  await page.evaluate(async () => { await document.fonts.ready })
+  return Math.round(await page.evaluate(() => performance.now()))
+}
+
+async function run() {
+  if (url === fixture) {
+    await page.route('http://local.test/**', async route => {
+      const requested = route.request().url()
+      if (!requested.startsWith(fixture)) return route.fulfill({ status: 404 })
+      const name = decodeURIComponent(requested.slice(fixture.length).split('?')[0])
+      const file = resolve(root, name || 'index.html')
+      if (!file.startsWith(resolve(root) + sep)) return route.fulfill({ status: 403 })
+      try {
+        await route.fulfill({ path: file })
+      } catch {
+        await route.fulfill({ status: 404 })
+      }
+    })
+  }
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 })
+  const initialMs = await ready()
+  const renderer = await graphics()
+  console.log('WebGL 2 renderer:', renderer)
+  const countdown = '#waves .threat span'
+  const initial = await page.locator(countdown).textContent()
+  await page.waitForFunction(([s, text]) => document.querySelector(s).textContent !== text, [countdown, initial])
+  await click('pause')
+  await visible('#hint:has-text("Paused")')
+  await tile(-5, -3)
+  await visible('#inspect h3:has-text("Wood")')
+  await click('i:build')
+  await visible('#hint:has-text("Lumber Camp")')
+  await page.keyboard.press('Escape')
+  await click('tab:0')
+  await click('pick:lumber')
+  await tile(-4, -2)
+  await tile(-4, -2)
+  await visible('#inspect:has-text("Under construction")')
+  await page.keyboard.press('Space')
+  await visible('#clock [data-cmd="speed:1"].on')
+  await click('speed:4')
+  await visible('#inspect:has-text("Gathering Wood")')
+  await click('i:toggle')
+  await visible('#inspect:has-text("Paused")')
+  await click('i:toggle')
+  await click('i:close')
+  await click('tab:2')
+  await click('pick:arrow')
+  await tile(4, -1)
+  await page.keyboard.press('g')
+  await visible('#hint:has-text("Mana grid")')
+  await page.keyboard.press('g')
+
+  for (const [id, heading] of [
+    ['heroes', 'Heroes'], ['realm', 'The Realm'], ['quests', 'Campaign']
+  ]) {
+    await click(id, page.locator('#rail'))
+    assert.equal(await page.locator('#dialog h2').textContent(), heading)
+    await close()
+  }
+  await click('research')
+  await click('p:study:mining')
+  await visible('#study-mining:has-text("In progress")')
+  await close()
+  await visible('#rail .studying')
+  await hidden('#rail .studying')
+  await page.keyboard.press('r')
+  await visible('#study-mining:has-text("Complete")')
+  await close()
+  await click('settings')
+  await click('save:1')
+  const before = await slot(1)
+  assert.ok(before.tech.mining && before.made.wood > 0)
+  assert.ok(before.builds.some(b => b.id === 'arrow' && !b.plan))
+  assert.equal(before.wave, 0)
+  console.log('Production, building controls, research and manual save passed')
+  await close()
+
+  // The game saves on pagehide. Install a one-use autosave after that handler,
+  // before the module reads it on reload. Keep the actual manual slot intact.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('battle-loaded')) return
+    const state = JSON.parse(localStorage.getItem('elderfall:v1:slot1'))
+    localStorage.setItem('elderfall:v1:auto', JSON.stringify({ ...state, wait: 3 }))
+    sessionStorage.setItem('battle-loaded', '1')
+  })
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 })
+  await ready()
+  await visible('#waves:has-text("foes")')
+  await graphics()
+  const frames = page.evaluate(() => new Promise(resolve => {
+    const times = []
+    function collect(t) {
+      times.push(t)
+      if (t - times[0] >= 1500 && times.length >= 6) resolve(times)
+      else requestAnimationFrame(collect)
+    }
+    requestAnimationFrame(collect)
+  }))
+  const times = await frames
+  await click('speed:4')
+  await visible('#waves:has-text("Wave 2")')
+  await graphics()
+  await click('settings')
+  await click('save:3')
+  const victory = await slot(3)
+  assert.ok(victory.waves === 1 && victory.kills > 0 && !victory.active)
+  await close()
+  assert.ok(times.length > 2)
+  const intervals = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b)
+  console.log('Timed wave passed with', victory.kills, 'enemies defeated')
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 })
+  const reloadMs = await ready()
+  await visible('#waves:has-text("Wave 2")')
+  await click('settings')
+  await click('load:1')
+  await hidden('#dialog')
+  await visible('#waves:has-text("Wave 1")')
+  await tile(-4, -2)
+  await visible('#inspect h3:has-text("Lumber Camp")')
+  await visible('#inspect:has-text("Gathering Wood")')
+  await click('settings')
+  await click('save:2')
+  const after = await slot(2)
+  assert.equal(before.seed, after.seed)
+  assert.equal(after.wave, 0)
+  assert.deepEqual(after.tech, before.tech)
+  await graphics()
+  assert.deepEqual(errors, [])
+  console.log('Browser smoke passed for', url)
+  console.table({
+    'Ready (ms)': initialMs,
+    'Reload (ms)': reloadMs,
+    'Battle frame samples': intervals.length,
+    'Median interval (ms)': intervals[Math.floor(intervals.length / 2)].toFixed(1),
+    '95th percentile (ms)': intervals[Math.ceil(intervals.length * .95) - 1].toFixed(1)
+  })
+}
+
+try {
+  await run()
+} catch (e) {
+  console.error('Browser errors', errors)
+  console.error('Last visible UI', await page.locator('body').innerText())
+  throw e
+} finally {
+  await browser.close()
+}

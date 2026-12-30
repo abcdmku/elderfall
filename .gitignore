@@ -1,0 +1,11 @@
+node_modules/
+tmp/
+*.log
+.DS_Store
+playwright-report/
+test-results/
+art-directions/
+assets/*.webp
+assets/cinzel-400.woff2
+assets/cinzel-700.woff2
+ART.md
