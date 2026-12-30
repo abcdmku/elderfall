@@ -68,6 +68,24 @@ function prefab(id,v=0){
 }
 const buildingKey=id=>id==='shard'?'shardMine':id
 export const buildingModel=id=>prefab(buildingKey(id))
+const footprints=new Map()
+// An isolated farm can spread out into the meadow. Abutting yards need to
+// fit inside the road grid, including their outside sheds and loading docks.
+export function buildingScale(sim,id,x,y){
+ if(id==='nexus'||id==='wall'||id==='gate'||B[id].line)return 1
+ let adjacent=false
+ for(let k=-1;k<=1;k++)for(let j=-1;j<=1;j++){
+   if((!j&&!k)||!inside(x+j,y+k))continue
+   const b=sim.at.get(index(x+j,y+k))
+   if(b&&b.id!=='road'&&b.id!=='wire'&&b.id!=='belt')adjacent=true
+ }
+ if(!adjacent)return id==='farm'?1.12:1
+ if(!footprints.has(id)){
+   const size=new T.Box3().setFromObject(buildingModel(id)).getSize(new T.Vector3())
+   footprints.set(id,Math.min(.91,1/Math.max(size.x,size.z)))
+ }
+ return footprints.get(id)
+}
 // Reuse mesh buffers for every copy of a material and model. A moving
 // army updates transforms only, without rebuilding its individual meshes.
 class Instances {
@@ -239,7 +257,7 @@ export class Valley{
    }
    for(let b of g.builds)if(near(b)){
      const id=b.id,i=index(b.x,b.y),y=Y(b.x,b.y)
-     let scale=id==='farm'?1.12:1
+     const scale=buildingScale(S,id,b.x,b.y)
      const angle=id==='wall'||id==='gate'?(S.at.get(i-W)?.id==='wall'||S.at.get(i+W)?.id==='wall'?Math.PI*.5:0):id==='nexus'?0:rand(b.x,b.y)*.28-.14
      if(id!=='road'){
        const key=buildingKey(id)
@@ -251,7 +269,7 @@ export class Valley{
         this.extras.add(t);this.rotors.push([b,d])
        }
      }
-     this.picks.push({data:{kind:'building',b},o:b,y,width:id==='nexus'?3.25:B[id].size,height:height(id)})
+     this.picks.push({data:{kind:'building',b},o:b,y,width:id==='nexus'?3.25:Math.max(.8,B[id].size*scale),height:height(id)*scale})
    }
    F.apply()
    this.render.shadowMap.needsUpdate=true
@@ -272,7 +290,7 @@ export class Valley{
    }
    let ghost=this.currentGhost=this.ghosts.get(id)
    ghost.visible=true;ghost.position.set(o.x,elevation(o.x,o.y,this.sim.g.seed)+.04,o.y)
-   ghost.scale.setScalar(id==='farm'?1.12:1)
+   ghost.scale.setScalar(buildingScale(this.sim,id,o.x,o.y))
    ghost.traverse(m=>{if(m.isMesh)m.material.color.setHex(o.error?0xff6e59:0xb9ffad)})
  }
  draw(view,time,ui,cursor){

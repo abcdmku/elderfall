@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { View } from '../src/view.js'
+import { buildingScale } from '../src/valley.js'
 import { Game } from '../src/game.js'
 import { index } from '../src/world.js'
 
@@ -34,4 +35,16 @@ test('a nearby landmark cached for scouting cannot be inspected through fog',()=
   assert.equal(v.pick(...at).kind,'tile')
   v.sim.explore(p.x,p.y,1)
   assert.equal(v.pick(...at).p,p)
+})
+
+test('neighboring yards fit their footprint and a doorway can be selected behind a tall tower',()=>{
+  const v=scene(),s=v.sim
+  const farm=s.at.get(index(3,3))
+  const openScale=buildingScale(s,'farm',3,3)
+  const tower=s.create('arrow',3,4)
+  s.rebuild()
+  assert.ok(buildingScale(s,'farm',3,3)<openScale)
+  v.valley.picks=[farm,tower].map(b=>({data:{kind:'building',b},o:b,height:2,width:1}))
+  assert.equal(v.pick(...v.ground(3,3)).b,farm)
+  assert.equal(v.pick(...v.ground(3,4)).b,tower)
 })

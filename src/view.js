@@ -100,7 +100,8 @@ export class View{
     const [a,b]=this.ground(o.x,o.y)
     const dx=(px-a)/this.size,dy=(b-py)/this.size
     if(Math.abs(dx)>w*.53||dy< -w*.225||dy>h*.79)return
-    const score=o.y+(data.h||data.m?.kind===4?1:0)
+    // In dense towns, a rear doorstep wins over the roof in front of it.
+    const score=(data.h||data.m?.kind===4?1:0)-Math.abs(dy-.21)-Math.abs(dx)*.46
     if(score>fore){candidate=data;fore=score}
    }
    for(let q of this.valley.picks||[]){
